@@ -910,7 +910,7 @@ export function buildCharacter(
          */
         if ((x as any).endOnLose) installEndOnLose(battle, self, (x as any).endOnLose, x.name);
         // Betting mode (MAX only): summon / stack bookkeeping that runs after a full active cast.
-        if (bettingMechanicsActive() && !opts?.onlyStatusSlots && !opts?.onlyEffectSlots) await bettingAfterCast(battle, self, x);
+        if (bettingMechanicsActive() && !opts?.onlyStatusSlots && !opts?.onlyEffectSlots) await bettingAfterCast(battle, self, x, target);
       }
     },
   }));
@@ -989,7 +989,10 @@ export function selectSkillByAI(battle: any, self: Entity, enemies: Entity[]): a
   const betting = bettingMechanicsActive();
   if (betting) {
     const pre = bettingPreferredSkill(battle, self);
-    if (pre) {
+    // A hand-written rule obeys the same gates as the KB rules (e.g. Evil Spirit Sentence: normal attack only).
+    const preGate = pre ? bettingGate(battle, self, pre.skill) : null;
+    if (pre && preGate) trace({ t: "AI_RULE_GATED", actor: self.id, skill: pre.skill.name, rule: pre.rule, gate: preGate });
+    if (pre && !preGate) {
       trace({ t: "AI_DECISION", actor: self.id, chosen: pre.skill.name, chosenIndex: pre.skill.index, reason: "BETTING_RULE", rule: pre.rule, orbs: orbs.current, maxOrbs: orbs.policy?.maxOrb ?? null, rules: [] });
       return pre.skill;
     }

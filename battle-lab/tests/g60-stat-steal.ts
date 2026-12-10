@@ -382,6 +382,10 @@ sec("[7] ★★★ 第 108 轮端到端：噬魂「施放『焚天九尾』前�
    * ★★★ 总量上限（capTotalRatio）的端到端：把上限压到自身初始攻击的 2%，
    *   逐个偷 3% —— 必须**削到剩余额度**并如实记 capped（原文「偷取总值不超过…」不是"超过就不偷"）。
    */
+  // The pseudo-turn cast above ticks nothing (counters / assists / pseudo turns do not count down statuses — game
+  // ruling), so its short steals are still on. Expire them the way the caster's next real turn end would, so the cap
+  // and the death return below are measured from a clean slate (the old engine did this at the pseudo turn's end).
+  for (const e of a7.battle.allEntities()) for (const st of [...e.statuses]) if (/^steal_(up|down)_/.test(String(st.def.id))) e.expireStatus(st);
   const spec: any = { ...hs.ir.steals[0], duration: 3, capTotalRatio: 0.02 };
   const before = foes.map((f: any) => f.prop("atk"));
   let capped = 0;

@@ -74,7 +74,9 @@ sec("[2] Match 8: first-cycle order and referee rounds match the replay");
   const turnsAtRound: number[] = [];
   for (const t of A.battle.trace as any[]) {
     if (t.t === "REFEREE_ROUND") turnsAtRound.push(t.turn);
-    if (t.t === "SKILL_CAST" && (t.depth ?? 1) <= 1 && order.length < 10 && !turnsAtRound.length) order.push(nm.get(t.actor) ?? "?");
+    // A turn lost to a control (ACTION_PREVENTED) still takes its place in the order (since the pseudo-turn tick fix
+    // Mannendake's 竹语 buffs outlive his counter, the stream diverges and Yuki Onna freezes Amaterasu in turn 6).
+    if ((t.t === "SKILL_CAST" || t.t === "ACTION_PREVENTED") && (t.depth ?? 1) <= 1 && order.length < 10 && !turnsAtRound.length) order.push(nm.get(t.actor) ?? "?");
   }
   // Replay f387–f720: Kaoru, Mannendake, Hitotsume, Momo, Vampira, Yuki Onna, Shiranui, Amaterasu, Inaba, Kusa.
   const want = ["Kaoru", "Mannendake", "Hitotsume", "Momo", "Vampira", "Yuki Onna", "Shiranui", "Amaterasu", "Inaba Kaguya Hime", "Kusa Regrown"];

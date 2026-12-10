@@ -16,6 +16,12 @@ export class Team {
    * 但不能被敌方技能选中。此前 canBeTargeted 字段全库无人读取 —— 这些机制等于空转。
    */
   targetableMembers(): Entity[] { return this.members.filter(m => m.alive && m.caps.canBeTargeted); }
+  /**
+   * Summons / forms that enemies can pick (user ruling "nhắm đc vật triệu hồi": enemies can target summons).
+   * Same rule as members: alive and not flagged untargetable (setTargetable(false) — 蛇灵, 龙胆蓝璃, the whales).
+   * They never count for victory (caps.countsForVictory = false, see victoryCount).
+   */
+  targetableSummons(): Entity[] { return this.summons.filter(s => s.alive && s.caps.canBeTargeted); }
   aliveAll(): Entity[] { return [...this.members, ...this.summons].filter(m => m.alive); }
   /**
    * ★★ 第 98 轮：**胜负计数**（不是"存活数"）。

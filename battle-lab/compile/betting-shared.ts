@@ -27,6 +27,14 @@ export const PERSIST = 99999;
 export const STATUS_TICK_TAG = "betting-tick:";
 
 export const isSummonUnit = (e: any): boolean => e?.type === EntityType.SUMMON || e?.type === EntityType.SPECIAL_SUMMON;
+/**
+ * Living enemies `e` can pick: shikigami first, then targetable summons (kernel Battle.enemiesOf); untargetable units
+ * (off-field forms, sealed, 龙胆蓝璃 …) excluded. Kits that must skip summons filter isSummonUnit themselves.
+ */
+export const targetableFoes = (battle: any, e: Entity): Entity[] =>
+  (battle.enemiesOf(e.teamId) as Entity[]).filter(v => v.alive && !untargetableInBetting(v));
+/** Every living enemy field unit (shikigami then summons), targetable or not — for "who carries my mark" scans. */
+export const foeUnits = (battle: any, e: Entity): Entity[] => (battle.teams[1 - e.teamId]?.aliveAll?.() ?? []) as Entity[];
 export const skillById = (e: Entity, id: string): any => (e?.skills ?? []).find((s: any) => s?.ir?.id === id) ?? null;
 export const hasSkill = (e: Entity, id: string): boolean => !!skillById(e, id);
 export const entityById = (battle: any, id: number | null): Entity | null =>
@@ -266,7 +274,7 @@ export const passiveSuppressed = (e: Entity): boolean => e.statuses.some(s => s.
  */
 export async function applyContested(battle: any, src: Entity, dst: Entity, def: StatusDef, p: number | null, duration: number,
                                      effects: Array<{ prop: string; value: number; mode: "FIXED" | "ADD_RATE" }>,
-                                     o: { skill: string; ref?: string; tag?: string }): Promise<boolean> {
+                                     o: { skill: string; ref?: string; tag?: string; stacks?: number; cap?: number }): Promise<boolean> {
   if (!dst?.alive) return false;
   const tag = o.tag ?? def.id + ":" + o.skill + ":" + dst.id;
   const contest = rollStatusContest(battle, src, dst, def, p, "status_prob:" + tag, "resist:" + tag);
@@ -284,8 +292,9 @@ export async function applyContested(battle: any, src: Entity, dst: Entity, def:
     battle.trace.push({ t: "IMMUNE", src: src.id, dst: dst.id, status: def.id, name: def.name, by: imm.def.id, kind: imm.kind, consumed: imm.consumed, ref: o.ref ?? def.id, skill: o.skill });
     return false;
   }
-  const a = dst.addStatus(def, src.id, 1, duration, effects, 1);
-  battle.trace.push({ t: "STATUS_APPLY", src: src.id, dst: dst.id, status: def.id, name: def.name, category: def.category, duration, ref: o.ref ?? def.id, known: true, tag: (a as any)?.tag ?? null, skill: o.skill });
+  // Stacked statuses (o.stacks / o.cap): one contest for the whole application; default = 1 stack, cap 1.
+  const a = dst.addStatus(def, src.id, o.stacks ?? 1, duration, effects, o.cap ?? 1);
+  battle.trace.push({ t: "STATUS_APPLY", src: src.id, dst: dst.id, status: def.id, name: def.name, category: def.category, duration, ref: o.ref ?? def.id, known: true, tag: (a as any)?.tag ?? null, skill: o.skill, ...(o.stacks ? { stacks: o.stacks } : {}) });
   return true;
 }
 

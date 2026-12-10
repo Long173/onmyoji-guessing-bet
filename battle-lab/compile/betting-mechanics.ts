@@ -459,7 +459,7 @@ async function stockUp(battle: any, self: Entity): Promise<void> {
 }
 
 /** Runs at the end of an active cast (MAX mode only). */
-export async function bettingAfterCast(battle: any, self: Entity, x: any): Promise<void> {
+export async function bettingAfterCast(battle: any, self: Entity, x: any, target?: Entity): Promise<void> {
   dreamAfterCast(battle, self, x);   // 入梦: any onibi skill of the bearer consumes 1 stack
   if (x?.id === "282_03") summonGoldfish(battle, self, x);
   else if (x?.id === "282_01") await fanDance(battle, self);
@@ -475,7 +475,7 @@ export async function bettingAfterCast(battle: any, self: Entity, x: any): Promi
     || await inabaAfterCast(battle, self, x) || await okuriAfterCast(battle, self, x)) return;
   else if (garudaAfterCast(battle, self, x) || momijiAfterCast(battle, self, x) || hannyaAfterCast(battle, self, x) || nyunaiAfterCast(battle, self, x)) return;
   else if (oitsuki295AfterCast(battle, self, x) || await doujoAfterCast(battle, self, x)) return;
-  else if (await m7AfterCast(battle, self, x)) return;
+  else if (await m7AfterCast(battle, self, x, target)) return;
   else senhimeAfterCast(battle, self, x);
 }
 

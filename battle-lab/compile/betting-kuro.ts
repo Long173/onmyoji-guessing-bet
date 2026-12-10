@@ -10,10 +10,9 @@
 //       [Cast] / L5 先机: 回魂 for 2 turns — lethal damage leaves him at 1 HP with a shield of 135% ATK (2 turns),
 //       consumed. The AI never casts the active part (KB: "3技能" only), so 回魂 comes from the 先机 only.
 //       Duration: counted on Kuro's OWN turns only (match-7 replay: the icon read 2 until his first turn, 1 after
-//       it, and it saved him at 1 HP before his second turn). The kernel's TARGET_TURN countdown also runs at the
-//       end of every pseudo turn (counters, the free 连斩 of 魂之怒火 and the kill follow-ups), which burned 回魂
-//       on his free casts; so the mark is GLOBAL/PERSIST and this module counts it down at his TURN_END (real
-//       turns only). Match-7 fix: 回魂 fired in 0 of 100 seeds before.
+//       it, and it saved him at 1 HP before his second turn). The mark is GLOBAL/PERSIST and this module counts it
+//       down at his TURN_END (real turns only). Originally a workaround for the kernel ticking statuses after
+//       pseudo turns (counters, free 连斩); the kernel no longer does that, the own counter is kept (same result). Match-7 fix: 回魂 fired in 0 of 100 seeds before.
 //       魂之怒火 is not rolled on the lethal hit itself (he is at 0 HP until the death / 回魂 resolves): a dying
 //       Kuro used to get a free 连斩 from his corpse, and with 回魂 the roll put the rage on cooldown at once.
 //   连斩 (277_03, 3 onibi) · 99% to all enemies, +1 attack per 30% of HP ratio lost; evolved: if it defeats an

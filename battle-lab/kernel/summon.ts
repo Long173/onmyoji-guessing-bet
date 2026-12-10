@@ -605,6 +605,13 @@ export async function returnForm(battle: any, summon: Entity, reason: string): P
   const owner: Entity | undefined = battle.allEntities().find((e: Entity) => e.id === ownerId);
   if (!owner) return null;
   for (const st of [...owner.statuses]) if (st.def.id === FORM_OFF_FIELD_STATUS) owner.expireStatus(st);
+  /**
+   * ★ The off-field note goes with the status: healTarget (damage.ts) and ally-guard read "offField:form:", so a
+   *   returned owner that kept it could never be healed or guard again (Fallen God Orochi used to drop it by hand).
+   */
+  if ((owner.notes ?? []).some((n: string) => n.startsWith("offField:form:"))) {
+    owner.notes = owner.notes.filter((n: string) => !n.startsWith("offField:form:"));
+  }
   owner.setTargetable(true, "SELF_FORM_END");
   owner.transformed = false;
   /** ★ 第 122 轮：回归也是一次形态切换（同一码、payload 写明方向）—— 否则订阅者只看得见「进」看不见「出」 */

@@ -15,8 +15,7 @@
 // Readings (conservative, unverified): the Carp's max HP follows the kernel summon rule (Ebisu's battle max HP, the
 // betting HP scale included, as the Goldfish of 金鱼姬); the text gives the Carp no ATK / DEF ⇒ DEF 0 (fragile);
 // the heal cannot crit; the Carp does not heal or speed up itself; the onibi gauge is not advanced by its turns.
-// The kernel never lets an enemy target a summon; so that the Carp is not immortal, every enemy AoE hit on an ally
-// also strikes it once (same base, no souls) — single-target attacks never pick it (favours Red).
+// The Carp is a targetable summon: enemy single-target and all-enemy attacks hit it directly (kernel enemiesOf).
 import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
@@ -24,8 +23,7 @@ import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, gainOrbs, shiftBar, isDebuffOrControl, isControlDef, PERSIST,
 } from "./betting-shared.ts";
-import { currentHit, isAoeHit } from "./betting-scope.ts";
-import { dealDamage } from "../kernel/damage.ts";
+import { currentHit } from "./betting-scope.ts";
 
 export const EBISU = Object.freeze({ onibiChance: 0.3, carpHp: 0.6, carpSpd: 1.4, carpHeal: 0.4, dispels: 2, carpOrbs: 1, spd: 20, lowSpd: 30, lowHp: 0.3, carpBar: 0.3 });
 export const CARP_NOTE = "ebisu268:carp-of=";
@@ -146,22 +144,8 @@ function install(battle: any, entities: Entity[]): Installed {
     }
     refreshSpd(battle, a.teamId);
   });
-  // The kernel never lets enemies target a summon (Team.targetableMembers lists members only), which would make the
-  // Carp immortal. Conservative stand-in: every enemy all-target (AoE) hit on a non-summon ally also strikes the
-  // Carp once per hit scope, with the same base (no souls; DEF 0 ⇒ full damage).
-  const spilled = new WeakSet<object>();
-  ensureGlobalHandler(battle, "betting:268:aoe-spill", EV.AFTER_DAMAGE, async (ctx: any) => {
-    const src: Entity | undefined = ctx?.input?.source, dst: Entity | undefined = ctx?.input?.target;
-    if (!src || !dst || isSummonUnit(dst) || src.teamId === dst.teamId || ctx?.result?.type !== DamageType.NORMAL) return;
-    if (String(ctx.input.skillTag ?? "").startsWith("soul:") || !isAoeHit(battle, src)) return;
-    const carp = (battle.teams[dst.teamId]?.summons ?? []).find((s: Entity) => s.alive && carpOwnerId(s) !== null);
-    if (!carp) return;
-    const stack: any[] = battle.resolutionStack ?? [];
-    const scope = [...stack].reverse().find((x: any) => x?.type === "HIT") ?? stack.find((x: any) => x?.type === "SKILL");
-    if (!scope || spilled.has(scope)) return;
-    spilled.add(scope);
-    await dealDamage(battle, { source: src, target: carp, base: Number(ctx.input.base ?? 0), rate: Number(ctx.input.rate ?? 1), type: DamageType.NORMAL, skillTag: "betting-268:aoe-spill", noSoul: true });
-  });
+  // The Carp is a targetable summon (kernel/battle.ts enemiesOf): enemy single-target and all-enemy attacks reach it
+  // directly, so the former "AoE spill" stand-in is gone.
   ensureGlobalHandler(battle, "betting:268:turn-end", EV.TURN_END, (ctx: any) => {
     for (const t of battle.teams) refreshSpd(battle, t.id ?? battle.teams.indexOf(t));
   });

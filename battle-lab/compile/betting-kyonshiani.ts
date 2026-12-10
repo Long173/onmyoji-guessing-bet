@@ -7,8 +7,12 @@
 //        When an ally is defeated: automatically uses 不弃 on the one who defeated it with 100% base chance (free).
 //   死而复生 (233_03, 3) · a coffin at every dead non-summon ally's position (30% (L5) of that ally's max HP + an equal
 //        share of 30% of his max HP, 100% of the ally's SPD). On its next action the coffin sacrifices itself and the
-//        ally is revived with 100% of its max HP (恢复). Each defeated coffin: +15% bar to the others (never happens:
-//        enemies never target summons in this engine — known limitation, favours Blue).
+//        ally is revived with 100% of its max HP (恢复). Coffins are targetable summons (enemies can
+//        destroy them, and that ally is then not revived). "每有1个棺材被击败，其余棺材增加15%行动条" (KB 233_03 =
+//        vdlonmyoji hero/233.json skill 2333; Global "Whenever a coffin is defeated, the remaining coffins gain 15%
+//        action bar"): every other live coffin of that team gets +15% bar.
+//   Readings (coffin bar): only a defeat (the kernel death path, EV.DEATH) counts; a coffin sacrificing itself on its
+//        action is a removal, not a defeat, so it gives nothing. No condition on Kyonshi Ani being alive.
 //   AI (KB) · a revivable ally → 死而复生; else 不弃 (target: random, compiled); 棺击 when short of onibi.
 // Readings: the automatic 不弃 needs him alive and actionable, the killer alive and an enemy; it is a free cast that
 // does not consume his turn. Coffins do not take a summon slot and do not advance the onibi gauge.
@@ -17,9 +21,9 @@ import { DamageType, EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook, CONTROL_EFFECTS, isActionPrevented } from "../kernel/status.ts";
 import { removeSummon } from "../kernel/summon.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
-import { bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, applyContested, isControlDef, PERSIST } from "./betting-shared.ts";
+import { bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, applyContested, isControlDef, shiftBar, PERSIST } from "./betting-shared.ts";
 
-export const KYONSHI = Object.freeze({ res: 0.4, autoRatio: 125, stunP: 1, stunTurns: 1, coffinInherit: 0.3, coffinBonus: 0.3, reviveHp: 1 });
+export const KYONSHI = Object.freeze({ res: 0.4, autoRatio: 125, stunP: 1, stunTurns: 1, coffinInherit: 0.3, coffinBonus: 0.3, reviveHp: 1, coffinDeathBar: 15 });
 const RES_ID = "233_res";
 export const COFFIN_NOTE = "kyonshi233:coffin-for=";
 const resDef = () => markDef({ id: RES_ID, name: "不弃·效果抵抗", category: StatusCategory.BUFF_STATE, durationPolicy: "GLOBAL",
@@ -84,6 +88,16 @@ async function coffinTurn(battle: any, c: Entity): Promise<void> {
   }
 }
 
+const isCoffin = (e: Entity | undefined): boolean => !!e && isSummonUnit(e) && (e.notes ?? []).some(s => s.startsWith(COFFIN_NOTE));
+
+/** "每有1个棺材被击败，其余棺材增加15%行动条" — runs on EV.DEATH only (a sacrifice goes through removeSummon). */
+function onCoffinDefeated(battle: any, dead: Entity): void {
+  const rest = ((battle.teams[dead.teamId]?.summons ?? []) as Entity[]).filter(s => s !== dead && s.alive && isCoffin(s));
+  if (!rest.length) return;
+  battle.trace.push({ t: "PASSIVE_PROC", actor: dead.id, skill: "死而复生", effect: "棺材被击败，其余棺材增加15%行动条", targets: rest.map(s => s.id) });
+  for (const s of rest) shiftBar(battle, s, KYONSHI.coffinDeathBar, "死而复生");
+}
+
 async function autoNeverGiveUp(battle: any, k: Entity, killer: Entity): Promise<void> {
   const sk = skillById(k, "233_02");
   const ratio = Number(sk?.ir?.damage?.[0]?.ratioMax ?? KYONSHI.autoRatio) / 100;
@@ -115,12 +129,16 @@ function install(battle: any, entities: Entity[]): Installed {
       if (!killer?.alive || killer.teamId === k.teamId) return;
       await autoNeverGiveUp(battle, k, killer);
     }, "ALL");
-    out.push({ entityId: k.id, mechanic: "不弃 (+40% RES, automatic 100% stun cast on an ally's killer) · 死而复生 (coffins revive the dead allies at full HP on their next action) · KB AI" });
+    out.push({ entityId: k.id, mechanic: "不弃 (+40% RES, automatic 100% stun cast on an ally's killer) · 死而复生 (coffins revive the dead allies at full HP on their next action; a defeated coffin gives the other coffins +15% bar) · KB AI" });
   }
   if (units.length) {
     ensureGlobalHandler(battle, "betting:233:coffin-turn", EV.TURN_START, async (ctx: any) => {
       const a: Entity | undefined = ctx?.actor;
-      if (a?.alive && isSummonUnit(a) && (a.notes ?? []).some(s => s.startsWith(COFFIN_NOTE))) await coffinTurn(battle, a);
+      if (a?.alive && isCoffin(a)) await coffinTurn(battle, a);
+    });
+    ensureGlobalHandler(battle, "betting:233:coffin-defeated", EV.DEATH, (ctx: any) => {
+      const t: Entity | undefined = ctx?.target;
+      if (t && !t.alive && isCoffin(t)) onCoffinDefeated(battle, t);
     });
   }
   return out;

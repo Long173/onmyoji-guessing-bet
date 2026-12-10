@@ -173,6 +173,34 @@ sec("[5] 跳跳哥哥: +40% RES, automatic 不弃 on the killer, revive AI, coff
   ok("no revivable ally ⇒ 不弃", m7RuleSkill(b, j, costOf)?.skill?.ir?.id === "233_02");
 }
 
+sec("[5b] 跳跳哥哥: a coffin defeated ⇒ the remaining coffins +15% bar; a sacrifice gives none");
+{
+  const { b, find } = await match([unit(233, 30000), unit(220, 30000), unit(220, 30000), unit(220, 30000)], [unit(220, 900000)]);
+  const j = find(233, 0), allies = b.teams[0].members.filter((e: any) => e.id !== j.id), foe = b.teams[1].members[0];
+  for (const a of allies) { a.hp = 1; await hit(b, foe, a, 1000, DamageType.TRUE); }
+  ok("3 allies killed", allies.every((a: any) => !a.alive));
+  b.teams[0].orbs.orb = 8;
+  await cast(b, j, "233_03", allies[0]);
+  const coffins = allies.map((a: any) => b.teams[0].summons.find((s: any) => s.alive && s.notes.includes(COFFIN_NOTE + a.id)));
+  ok("3 coffins", coffins.every(Boolean));
+  const [c1, c2, c3] = coffins;
+  const shifts = (mark: number, id: number) => since(b, mark).filter((t: any) => t.t === "TIMELINE_SHIFT" && t.id === id && t.skill === "死而复生");
+  let mark = b.trace.length;
+  const pos2 = b.timeline.get(c2.id)?.pos ?? 0;
+  await hit(b, foe, c1, 10_000_000, DamageType.TRUE);
+  ok("enemy hit destroys coffin 1", !c1.alive && c1.dead);
+  const s2 = shifts(mark, c2.id), s3 = shifts(mark, c3.id);
+  ok("coffin 2 +15% bar", s2.length === 1 && s2[0].percent === KYONSHI.coffinDeathBar && s2[0].applied, JSON.stringify(s2[0] ?? null));
+  ok("coffin 3 +15% bar", s3.length === 1 && s3[0].percent === 15);
+  ok("coffin 2 moved forward", (b.timeline.get(c2.id)?.pos ?? 0) !== pos2, `${pos2} → ${b.timeline.get(c2.id)?.pos}`);
+  ok("destroyed coffin's ally not revived", !allies[0].alive);
+  ok("destroyed coffin itself gets no bar", shifts(mark, c1.id).length === 0);
+  mark = b.trace.length;
+  await disp(b, EV.TURN_START, c2);
+  ok("coffin 2 sacrifice ⇒ ally revived", allies[1].alive);
+  ok("sacrifice (not a defeat) ⇒ coffin 3 gets no bar", shifts(mark, c3.id).length === 0);
+}
+
 sec("[6] BASE mode: no kit answers");
 {
   setSkillLevelMode("BASE");

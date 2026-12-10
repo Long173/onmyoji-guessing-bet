@@ -31,7 +31,7 @@ import { createField, clearField, fieldsOf } from "../kernel/field.ts";
 import type { FieldState } from "../kernel/field.ts";
 import { GameMath } from "../kernel/gamemath.ts";
 import { inugamiDiscount } from "./betting-inugami.ts";
-import {
+import { targetableFoes, foeUnits,
   bettingActive, PERSIST, isSummonUnit, skillById, entityById, markDef, isControlDef, noteValue, setNote,
   grantTimedShield, gainOrbs, shiftBar, levelNumber, hasLevelLine, ensureGlobalHandler, ensureShieldTicker, registerOwnerHandler,
 } from "./betting-shared.ts";
@@ -155,7 +155,7 @@ export function addSea(battle: any, owner: Entity, target: Entity, amount: numbe
 
 /** Every 海凝 on the enemies of `owner` bursts as INDIRECT damage from `whale`, then is removed. */
 async function burstSea(battle: any, whale: Entity, owner: Entity): Promise<void> {
-  const foes: Entity[] = battle.teams[1 - owner.teamId].members.filter((v: Entity) => v.alive);
+  const foes: Entity[] = foeUnits(battle, owner);
   for (const v of foes) {
     const st = v.statuses.find(s => s.def.id === SEA_ID);
     const stored = seaStored(v);
@@ -193,7 +193,7 @@ function whaleSkill(kind: WhaleKind): any {
       battle.trace.push({ t: "SKILL_CAST", actor: self.id, skill: name, cost: 0, target: target?.id ?? self.id, hits: 1 });
       if (!owner) return;
       if (kind === "DAY") {
-        const foes: Entity[] = battle.teams[1 - self.teamId].members.filter((v: Entity) => v.alive);
+        const foes: Entity[] = targetableFoes(battle, self);
         const lowest = [...foes].sort((a, b) => a.hp - b.hp || a.id - b.id).slice(0, SENHIME.dayWhaleTargets);
         for (const v of lowest) addSea(battle, owner, v, SENHIME.dayWhaleRatio * owner.prop("atk"), "WHALE_ACTION", name);
         await burstSea(battle, self, owner);

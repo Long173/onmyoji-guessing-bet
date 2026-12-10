@@ -13,8 +13,8 @@
 //   · "所有阵亡目标" = his dead allies (the alternative, dead units of both sides, would add enemy souls on his side).
 //   · A soul is not created as a unit: its summon attack is dealt as one 100%-ATK normal hit whose source is the dead
 //     ally (its ATK / crit / crit damage; its souls and passives do not run while it is dead). Not modelled: the soul's
-//     own possible turn during its 1-turn life (it "can only normal attack") and being a target (enemies never target
-//     summons in this engine anyway).
+//     own possible turn during its 1-turn life (it "can only normal attack") and being a target (it is never created
+//     as a unit).
 //   · 白之护 absorbs one hit of any damage (fully, whatever the amount), counted through the bearer's BEFORE_DAMAGE.
 //   · 不灭's free attack is a pseudo turn (like a counter): not when he cannot act; one per enemy death.
 import type { Entity } from "../kernel/entity.ts";

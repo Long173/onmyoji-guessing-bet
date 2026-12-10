@@ -34,7 +34,7 @@ import { dealDamage } from "../kernel/damage.ts";
 import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import { onBarIncrease } from "./betting-bar.ts";
-import {
+import { targetableFoes,
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, setStackedStatus, stacksOn,
 } from "./betting-shared.ts";
 
@@ -63,7 +63,7 @@ export const inShura = (e: Entity): boolean => e.hasStatus(SHURA_ID);
 export const concealed = (e: Entity): boolean => e.hasStatus(CONCEAL_ID);
 const chained = (e: Entity): boolean => e.hasStatus(CHAIN_ID);
 const num = (e: Entity, p: string): number => Number(noteValue(e, p) ?? 0);
-const aliveEnemies = (battle: any, k: Entity): Entity[] => (battle.teams[1 - k.teamId].members as Entity[]).filter(v => v.alive);
+const aliveEnemies = (battle: any, k: Entity): Entity[] => targetableFoes(battle, k);
 const canAct = (k: Entity): boolean => k.alive && !isActionPrevented(k.statusDefs());
 
 /** Per-cast state (not saved: a cast never spans a save point). */

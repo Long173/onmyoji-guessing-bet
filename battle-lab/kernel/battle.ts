@@ -314,9 +314,15 @@ export class Battle {
    * 官方在"所有敌人都无法被选中"时到底怎么处理，没有可信来源，因此**不猜**，
    * 只保证不出现"没有目标导致行动阶段空转"这种人为死锁。
    */
+  /**
+   * ★ Summons are field units too (user ruling "nhắm đc vật triệu hồi"): targetable summons / forms follow the
+   *   shikigami, so single-target picks and all-enemy loops reach them, while "first candidate" defaults and ties
+   *   still land on a shikigami. Untargetable ones (setTargetable(false): 蛇灵, 龙胆蓝璃, the whales) stay out.
+   *   Victory is unaffected: summons never count (Team.victoryCount).
+   */
   enemiesOf(teamId: number): Entity[] {
     const t = this.teams[1 - teamId];
-    const targetable = t.targetableMembers();
+    const targetable = [...t.targetableMembers(), ...t.targetableSummons()];
     return targetable.length ? targetable : t.aliveMembers();
   }
 
@@ -512,7 +518,8 @@ export class Battle {
      */
     // （这里现在什么都不做：处理器留在订阅表里，"还算不算在场"由总线按存活状态裁决。）
     this.recordKill(killerId ?? null, target.id);   // §45：击杀/阵亡统计
-    if (this.firstDeathId === null) this.firstDeathId = target.id;   // trace 关掉时也要能算"谁先死"
+    // trace 关掉时也要能算"谁先死" —— first shikigami death only (a summon falling is not "first blood")
+    if (this.firstDeathId === null && target.caps.countsForVictory) this.firstDeathId = target.id;
     this.trace.push({ t: "DEATH", id: target.id, killer: killerId });
     /**
      * ★★★ 第 99 轮：**阵亡时把偷来的属性还回去**（KB 原文：「阵亡时，将偷取的攻击全部归还」）。
@@ -1220,7 +1227,10 @@ export class Battle {
       }
     }
     // 状态计时：官方[15] 以来源回合计算
-    for (const e of this.allEntities()) {
+    // ★ Only real turns (NORMAL / NEW_TURN: TurnFlags.countsAsTurn) count down durations. Pseudo turns
+    //   (counter / assist / free follow-up casts) and action-only resolutions tick nothing — no TARGET_TURN,
+    //   SOURCE_TURN or GLOBAL status loses a turn to them (game ruling: "phản đòn, đánh phối hợp ko trừ lượt hiệu ứng").
+    if (f.countsAsTurn) for (const e of this.allEntities()) {
       for (const st of [...e.statuses]) {
         if (st.def.durationPolicy === "TARGET_TURN" && e.id !== actor.id) continue;
         if (st.def.durationPolicy === "SOURCE_TURN" && st.sourceId !== actor.id) continue;

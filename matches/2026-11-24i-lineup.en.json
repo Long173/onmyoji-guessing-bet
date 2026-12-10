@@ -1,0 +1,153 @@
+{
+  "_meta": {
+    "title": "2026-11-24i",
+    "result": null,
+    "notes": [
+      "Parsed from Lineup screenshots by apps/web/tools/parse-lineup.ts."
+    ]
+  },
+  "red": [
+    {
+      "name": "Kusa",
+      "soul": "Merrow",
+      "stats": {
+        "atk": 3648,
+        "hp": 13446,
+        "def": 638,
+        "spd": 145,
+        "cri": 85,
+        "crid": 283,
+        "efh": 0,
+        "efr": 79
+      }
+    },
+    {
+      "name": "Kaguya",
+      "soul": "Yamabiko",
+      "stats": {
+        "atk": 3657,
+        "hp": 21352,
+        "def": 851,
+        "spd": 144,
+        "cri": 20,
+        "crid": 234,
+        "efh": 0,
+        "efr": 63
+      }
+    },
+    {
+      "name": "Mishige",
+      "soul": "Seductress",
+      "stats": {
+        "atk": 6115,
+        "hp": 13959,
+        "def": 556,
+        "spd": 142,
+        "cri": 125,
+        "crid": 185,
+        "efh": 18,
+        "efr": 0
+      }
+    },
+    {
+      "name": "Miketsu",
+      "soul": "Shadow",
+      "stats": {
+        "atk": 4928,
+        "hp": 15964,
+        "def": 648,
+        "spd": 137,
+        "cri": 105,
+        "crid": 220,
+        "efh": 60,
+        "efr": 56
+      }
+    },
+    {
+      "name": "Asura",
+      "soul": "Fenikkusu",
+      "stats": {
+        "atk": 6099,
+        "hp": 15588,
+        "def": 681,
+        "spd": 131,
+        "cri": 90,
+        "crid": 150,
+        "efh": 0,
+        "efr": 56
+      }
+    }
+  ],
+  "blue": [
+    {
+      "name": "Virtuoso Hana",
+      "soul": "Wisp",
+      "stats": {
+        "atk": 3311,
+        "hp": 23756,
+        "def": 628,
+        "spd": 172,
+        "cri": 90,
+        "crid": 185,
+        "efh": 15,
+        "efr": 0
+      }
+    },
+    {
+      "name": "Momiji",
+      "soul": "Shadow",
+      "stats": {
+        "atk": 5067,
+        "hp": 14870,
+        "def": 785,
+        "spd": 144,
+        "cri": 73,
+        "crid": 311,
+        "efh": 0,
+        "efr": 48
+      }
+    },
+    {
+      "name": "Moonclipse Vampira",
+      "soul": "Conch Blower",
+      "stats": {
+        "atk": 5149,
+        "hp": 12990,
+        "def": 545,
+        "spd": 133,
+        "cri": 35,
+        "crid": 164,
+        "efh": 0,
+        "efr": 0
+      }
+    },
+    {
+      "name": "Seawatch Kingyo",
+      "soul": "Pearl",
+      "stats": {
+        "atk": 4028,
+        "hp": 13104,
+        "def": 682,
+        "spd": 123,
+        "cri": 35,
+        "crid": 213,
+        "efh": 0,
+        "efr": 8
+      }
+    },
+    {
+      "name": "Senhime Resurgent",
+      "soul": "Sea Sprite",
+      "stats": {
+        "atk": 4527,
+        "hp": 20060,
+        "def": 492,
+        "spd": 114,
+        "cri": 10,
+        "crid": 157,
+        "efh": 15,
+        "efr": 0
+      }
+    }
+  ]
+}

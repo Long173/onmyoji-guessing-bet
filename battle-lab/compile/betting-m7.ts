@@ -31,6 +31,10 @@ import { M13_KITS } from "./betting-m13.ts";
 import { M14_KITS } from "./betting-m14.ts";
 // Match 15 (2026-11-24g): see betting-m15.ts — its kits share this hub.
 import { M15_KITS } from "./betting-m15.ts";
+import { M16_KITS } from "./betting-m16.ts";
+import { M17_KITS } from "./betting-m17.ts";
+// Pool kits written between rounds (not tied to a match): see betting-pool.ts.
+import { POOL_KITS } from "./betting-pool.ts";
 
 export type Hook = { kind: string; run: (battle: any, self: Entity, hurt: Entity[], primary?: Entity) => Promise<void> };
 export type Installed = Array<{ entityId: number; mechanic: string }>;
@@ -42,8 +46,8 @@ export interface BettingKit {
   cost?: (battle: any, self: Entity, sk: any, base: number) => number;
   /** Replacement damage loop for a skill (null = not this kit). */
   damageHook?: (x: any) => Hook | null;
-  /** End of an active cast; true = handled (stops the after-cast chain). */
-  afterCast?: (battle: any, self: Entity, x: any) => Promise<boolean> | boolean;
+  /** End of an active cast; true = handled (stops the after-cast chain). `target` = the cast target (when known). */
+  afterCast?: (battle: any, self: Entity, x: any, target?: Entity) => Promise<boolean> | boolean;
   /** Skill choice that replaces the KB rules (null = not this kit). */
   ruleSkill?: (battle: any, self: Entity, costOf: (sk: any) => number) => { skill: any; rule: string } | null;
   /** Why a skill cannot be chosen right now (null = allowed). */
@@ -54,7 +58,7 @@ export interface BettingKit {
   install?: (battle: any, entities: Entity[]) => Installed;
 }
 
-const KITS: readonly BettingKit[] = Object.freeze([KAORU, ENENRA, ENMUSUBI, YUKI, MANNENDAKE, HANA279, SHUTEN, ...M8_KITS, ...M9_KITS, ...M10_KITS, ...M11_KITS, ...M12_KITS, ...M13_KITS, ...M14_KITS, ...M15_KITS]);
+const KITS: readonly BettingKit[] = Object.freeze([KAORU, ENENRA, ENMUSUBI, YUKI, MANNENDAKE, HANA279, SHUTEN, ...M8_KITS, ...M9_KITS, ...M10_KITS, ...M11_KITS, ...M12_KITS, ...M13_KITS, ...M14_KITS, ...M15_KITS, ...M16_KITS, ...M17_KITS, ...POOL_KITS]);
 
 export const M7_PATCHES: Readonly<Record<string, { note: string; patch: Record<string, unknown> }>> =
   Object.freeze(Object.assign({}, ...KITS.map(k => k.patches ?? {})));
@@ -70,9 +74,9 @@ export function m7DamageHook(x: any): Hook | null {
   return null;
 }
 
-export async function m7AfterCast(battle: any, self: Entity, x: any): Promise<boolean> {
+export async function m7AfterCast(battle: any, self: Entity, x: any, target?: Entity): Promise<boolean> {
   if (!bettingActive()) return false;
-  for (const k of KITS) if (k.afterCast && await k.afterCast(battle, self, x)) return true;
+  for (const k of KITS) if (k.afterCast && await k.afterCast(battle, self, x, target)) return true;
   return false;
 }
 
