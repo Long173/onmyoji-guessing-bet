@@ -10,6 +10,7 @@ import { applyMaxLevel } from "./max-level.ts";
 // Betting-mode (MAX) shikigami mechanics: 金鱼姬 / 饭笥 / per-hit random targets (see the module header)
 import { bettingMechanicsActive, bettingDamageHook, bettingAfterCast, bettingGate, bettingPreferredSkill, resolveRuleSkill, bettingCostOf, aiRuleTarget } from "./betting-mechanics.ts";
 import { noteKbBaseAtk } from "./betting-shared.ts";
+import { recordCast } from "./cast-record.ts";
 import { compileBuff, toStatusDef } from "./buff-compiler.ts";
 import { compileAI } from "./ai-compiler.ts";
 import type { AIProfileIR, AICtx } from "./ai-compiler.ts";
@@ -322,6 +323,7 @@ export function buildCharacter(
           ? { segments: (x as any).damageSegments.map((g: any) => g.hits + "x" + g.ratio + "%/" + (g.scope === "ENEMY_ALL" ? "全体" : "单体")) }
           : {}),
       });
+      recordCast(self, x.name, { targetId: target.id, paid: 0, fellBack: false });
       if (cost > 0 && !opts?.free) {   // ★ 第 237 轮：免消耗施放跳过整段付费（含"鬼火不足退回普攻"）
         if (!team.orbs.canPay(cost)) {
           const basic = self.skills.find((sk: any) => sk.cost === 0);
@@ -331,11 +333,13 @@ export function buildCharacter(
             t: "SKILL_FALLBACK", actor: self.id, skill: x.name, reason: "ORB_SHORT",
             need: cost, have: team.orbs.current, fallback: basic?.name ?? null,
           });
+          recordCast(self, x.name, { targetId: target.id, paid: 0, fellBack: true });
           if (basic && basic.index !== idx) await basic.execute(battle, self, target);
           return;
         }
         const before = team.orbs.current;
         team.orbs.pay(cost, "orb", "COST");
+        recordCast(self, x.name, { targetId: target.id, paid: cost, fellBack: false });
         /** ★★★ 第 120 轮：ORB_COST 的派发点（技能付费那一刻）。trace 里这条叫 ORB_PAY，事件码叫 ORB_COST ——
          *  两个名字指同一件事，统一到 EV 表的名字上，避免又出现「码与标签对不上」的账。 */
         battle.queueEvent(EV.ORB_COST, { battle, team: self.teamId, actor: self.id, skill: x.name, amount: cost, before, after: team.orbs.current }, self.id, self.teamId);

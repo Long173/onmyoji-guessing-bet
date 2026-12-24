@@ -37,6 +37,7 @@ import { StatusBook } from "../kernel/status.ts";
 import { grantExtraTurn } from "../kernel/extra-turn.ts";
 import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
+import { castRecordOf } from "./cast-record.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, gainOrbs,
   grantTimedShield, ensureShieldTicker, stacksOn, setStackedStatus, atkForTargeting, STATUS_TICK_TAG,
@@ -92,14 +93,10 @@ export async function eternalFlame(battle: any, o: Entity, target: Entity | null
   if (t) giveFlame(battle, o, t, skill);
 }
 
-/** Target of the cast that just ended (the SKILL_CAST trace of this actor). */
-function lastCastTarget(battle: any, o: Entity): Entity | null {
-  const tr = battle.trace as any[];
-  for (let i = tr.length - 1; i >= 0; i--) {
-    const t = tr[i];
-    if (t?.t === "SKILL_CAST" && t.actor === o.id) return battle.allEntities().find((e: Entity) => e.id === t.target) ?? null;
-  }
-  return null;
+/** Target of the cast that just ended. */
+function castTarget(battle: any, o: Entity, skillName: string): Entity | null {
+  const id = castRecordOf(o, skillName)?.targetId;
+  return battle.allEntities().find((e: Entity) => e.id === id) ?? null;
 }
 
 /** +n Faith; at the cap: removed, shields for every ally, L4 extra turn for the top-ATK 智识之火 carrier. */
@@ -165,7 +162,7 @@ async function enlighten(battle: any, o: Entity, ctx: any): Promise<void> {
 
 async function afterCast(battle: any, self: Entity, x: any): Promise<boolean> {
   if (!bettingActive() || !isOmoikane(self)) return false;
-  if (x?.id === "601_03") { await eternalFlame(battle, self, lastCastTarget(battle, self), x.name); return true; }
+  if (x?.id === "601_03") { await eternalFlame(battle, self, castTarget(battle, self, x.name), x.name); return true; }
   if (x?.id === "601_01") { if (faithActive(battle, self)) addFaith(battle, self, 1, "焰途 L5"); return true; }
   return false;
 }

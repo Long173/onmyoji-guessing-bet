@@ -40,6 +40,7 @@ import type { Entity } from "../kernel/entity.ts";
 import { EV, StatusCategory, TurnType } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
+import { castRecordOf } from "./cast-record.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, ensureShieldTicker,
   grantTimedShield, setStackedStatus, stacksOn, gainOrbs, shiftBar, noteValue, setNote, controlsOn, PERSIST,
@@ -136,17 +137,8 @@ function canPerform(battle: any, m: Entity, ctx: any): boolean {
   return controlsOn(m).length === 0;
 }
 
-/** The ally's cast fell back to the normal attack (onibi short): read from the trace of this cast. */
-function fellBack(battle: any, a: Entity, sk: any): boolean {
-  const tr = battle.trace as any[];
-  for (let i = tr.length - 1, n = 0; i >= 0 && n < 400; i--, n++) {
-    const t = tr[i];
-    if (t?.actor !== a.id) continue;
-    if (t.t === "SKILL_FALLBACK" && t.skill === sk?.name) return true;
-    if (t.t === "SKILL_CAST" && t.skill === sk?.name) return false;
-  }
-  return false;
-}
+/** The ally's cast fell back to the normal attack (onibi short). */
+const fellBack = (a: Entity, sk: any): boolean => castRecordOf(a, sk?.name)?.fellBack ?? false;
 
 /** Performance paid: 1 onibi (a cost of her side) and +1 Rhythm. */
 function settlePerformance(battle: any, m: Entity, a: Entity, sk: any): void {
@@ -178,7 +170,7 @@ function onAllySkillEnd(battle: any, m: Entity, ctx: any): void {
   p.delete(a.id);
   if (was !== undefined && was !== m.id) return;
   if (was === undefined && (isAttack(ctx?.skill) || !canPerform(battle, m, ctx))) return;
-  if (fellBack(battle, a, ctx.skill)) return;
+  if (fellBack(a, ctx.skill)) return;
   settlePerformance(battle, m, a, ctx.skill);
 }
 

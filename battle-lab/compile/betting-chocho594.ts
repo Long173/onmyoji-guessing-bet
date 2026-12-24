@@ -23,6 +23,7 @@ import { EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
+import { castRecordOf } from "./cast-record.ts";
 import { bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, ensureShieldTicker, grantTimedShield, atkForTargeting } from "./betting-shared.ts";
 
 export const CHOCHO594 = Object.freeze({ heal: 0.15, healMain: 0.3, songDmg: 0.2, cocoonOfHeal: 0.5, cocoonSelf: 0.2, cocoonDmg: 0.2,
@@ -75,15 +76,9 @@ const hasBuff = (e: Entity): boolean => e.statuses.some(s => String(s.def.catego
 
 /** 梦引之声's selected target: the cast's target when it is a living ally, else the KB row (highest ATK without buffs). */
 function songTarget(battle: any, c: Entity, skillName: string): Entity | null {
-  const tr: any[] = battle.trace ?? [];
-  for (let i = tr.length - 1; i >= 0; i--) {
-    const t = tr[i];
-    if (t.t !== "SKILL_CAST" || t.actor !== c.id) continue;
-    if (t.skill !== skillName) break;
-    const e = allies(battle, c).find(m => m.id === t.target);
-    if (e) return e;
-    break;
-  }
+  const rec = castRecordOf(c, skillName);
+  const chosen = rec ? allies(battle, c).find(m => m.id === rec.targetId) : undefined;
+  if (chosen) return chosen;
   const pool = allies(battle, c).filter(m => !isSummonUnit(m));
   const clean = pool.filter(m => !hasBuff(m));
   const from = clean.length ? clean : pool;

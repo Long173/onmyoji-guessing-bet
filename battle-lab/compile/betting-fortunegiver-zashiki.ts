@@ -44,6 +44,7 @@ import type { Entity } from "../kernel/entity.ts";
 import { EV, StatusCategory, TurnType } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
+import { castRecordOf } from "./cast-record.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, setStackedStatus, stacksOn,
   gainOrbs, shiftBar, noteValue, setNote, isControlDef, applyContested,
@@ -175,17 +176,8 @@ function cost(battle: any, self: Entity, sk: any, base: number): number {
   return Math.max(0, base) + Math.min(FORTUNE565.s3MaxOrbs, Math.max(0, have));
 }
 
-/** Onibi paid by the cast that just ended (its ORB_PAY row, read back to its SKILL_CAST). */
-function paidThisCast(battle: any, z: Entity, name: string): number {
-  const tr = battle.trace as any[];
-  for (let i = tr.length - 1, n = 0; i >= 0 && n < 400; i--, n++) {
-    const t = tr[i];
-    if (t?.actor !== z.id) continue;
-    if (t.t === "ORB_PAY" && t.skill === name) return Number(t.amount ?? 0);
-    if (t.t === "SKILL_CAST" && t.skill === name) return 0;
-  }
-  return 0;
-}
+/** Onibi paid by the cast that just ended. */
+const paidThisCast = (z: Entity, name: string): number => castRecordOf(z, name)?.paid ?? 0;
 
 function grantGuards(battle: any, z: Entity): void {
   const def = guardDef();
@@ -200,7 +192,7 @@ async function afterCast(battle: any, self: Entity, x: any): Promise<boolean> {
   if (!bettingActive() || !isFortunegiver(self)) return false;
   if (x?.id === "565_01") { await addFortune(battle, self, FORTUNE565.basicStacks, "达摩出击·L5"); return false; }
   if (x?.id !== "565_03") return false;
-  const paid = paidThisCast(battle, self, x.name);
+  const paid = paidThisCast(self, x.name);
   await addFortune(battle, self, FORTUNE565.perOrbS3 * paid, "魂火除厄");
   grantGuards(battle, self);
   setNote(self, N_S3, 1);
