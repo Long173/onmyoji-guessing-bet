@@ -56,6 +56,16 @@
 //   · 鬼切 Onikiri 312 (betting-onikiri312.ts)
 //   · 面灵气 Menreiki 311 (betting-menreiki311.ts)
 //   · 坂田银时 Gintoki Sakata 397 (betting-gintoki397.ts)
+//   · 判官 Hangan 251 (betting-hangan251.ts)
+//   · 数珠 Juzu 301 (betting-juzu301.ts)
+//   · 初翎山风 Valiant Yamakaze 357 (betting-valiant-yamakaze357.ts)
+//   · 祸津神 Magatsuhi 570 (betting-magatsuhi570.ts)
+//   · 孔雀明王 Kujaku-Myoo 550 (betting-kujaku-myoo550.ts)
+//   · 我妻善逸 Zenitsu Agatsuma 386 (betting-zenitsu386.ts)
+//   · 荒 Susabi 283 (betting-susabi283.ts)
+//   · 化鲸 Bakekujira 324 (betting-bakekujira324.ts)
+//   · 蟹姬 Kanihime 335 (betting-kanihime335.ts)
+//   · 海忍 Kainin 329 (betting-kainin329.ts)
 import type { BettingKit } from "./betting-m7.ts";
 import { KIT as INARI } from "./betting-inari.ts";
 import { KIT as ENMA } from "./betting-enma.ts";
@@ -111,5 +121,15 @@ import { KIT as RUKIA336 } from "./betting-rukia336.ts";
 import { KIT as ONIKIRI312 } from "./betting-onikiri312.ts";
 import { KIT as MENREIKI311 } from "./betting-menreiki311.ts";
 import { KIT as GINTOKI397 } from "./betting-gintoki397.ts";
+import { KIT as JUZU301 } from "./betting-juzu301.ts";
+import { KIT as HANGAN251 } from "./betting-hangan251.ts";
+import { KIT as VALIANT_YAMAKAZE357 } from "./betting-valiant-yamakaze357.ts";
+import { KIT as MAGATSUHI570 } from "./betting-magatsuhi570.ts";
+import { KIT as ZENITSU386 } from "./betting-zenitsu386.ts";
+import { KIT as KUJAKU_MYOO550 } from "./betting-kujaku-myoo550.ts";
+import { KIT as SUSABI283 } from "./betting-susabi283.ts";
+import { KIT as BAKEKUJIRA324 } from "./betting-bakekujira324.ts";
+import { KIT as KANIHIME335 } from "./betting-kanihime335.ts";
+import { KIT as KAININ329 } from "./betting-kainin329.ts";
 
-export const POOL_KITS: readonly BettingKit[] = Object.freeze([GINTOKI397, ONIKIRI312, INARI, ENMA, KI, KOTODAMA, KAMIKUI, KOI, HIYORIBO297, HOSHIGUMA, DODOMEKI, KAMAITACHI, AZURESTORM, UBUME354, NEZUKO, ZENUNGAIKYO, YAMAWARO, KOMATSUMARU, TAISHAKUTEN, SHUTEN219, FUKENGAKU, VOID_MENREIKI, NINJA_YAMAUSAGI, SHIRO_MUJOU, KINNARA, KARASU_TENGU, LOVEBOUND_KIYOHIME, FROSTY_YUKI_ONNA, KIYOHIME, UBUME262, HANNYA271, UMINOCHOU, YOTO269, SUSANOO, HATSUNE_MIKU, FALLEN_GOD_OROCHI, RETURNER_EBISU, KYONSHI_IMOTO, NEKOGAWA, HAKUZOSU316, TAKIYASHAHIME, INOSUKE, MOUBA, SAKURA, FORTUNEGIVER_ZASHIKI, OSHIROIBABA, IZANAMI557, TAKI561, SHURA_KIDOUMARU396, JOROUGUMO270, WORDLY_AOANDON348, TANJIRO359, RUKIA336, MENREIKI311]);
+export const POOL_KITS: readonly BettingKit[] = Object.freeze([ZENITSU386, GINTOKI397, ONIKIRI312, INARI, ENMA, KI, KOTODAMA, KAMIKUI, KOI, HIYORIBO297, HOSHIGUMA, DODOMEKI, KAMAITACHI, AZURESTORM, UBUME354, NEZUKO, ZENUNGAIKYO, YAMAWARO, KOMATSUMARU, TAISHAKUTEN, SHUTEN219, FUKENGAKU, VOID_MENREIKI, NINJA_YAMAUSAGI, SHIRO_MUJOU, KINNARA, KARASU_TENGU, LOVEBOUND_KIYOHIME, FROSTY_YUKI_ONNA, KIYOHIME, UBUME262, HANNYA271, UMINOCHOU, YOTO269, SUSANOO, HATSUNE_MIKU, FALLEN_GOD_OROCHI, RETURNER_EBISU, KYONSHI_IMOTO, NEKOGAWA, HAKUZOSU316, TAKIYASHAHIME, INOSUKE, MOUBA, SAKURA, FORTUNEGIVER_ZASHIKI, OSHIROIBABA, IZANAMI557, TAKI561, SHURA_KIDOUMARU396, JOROUGUMO270, WORDLY_AOANDON348, TANJIRO359, RUKIA336, MENREIKI311, HANGAN251, JUZU301, VALIANT_YAMAKAZE357, MAGATSUHI570, KUJAKU_MYOO550, SUSABI283, BAKEKUJIRA324, KANIHIME335, KAININ329]);
