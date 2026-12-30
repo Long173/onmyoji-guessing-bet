@@ -189,7 +189,9 @@ sec("[4] Serpent returns: controls removed, absorb, Scorching Love and Grudge");
   ok("absorbed 40%: ATK +800, DEF +160, max HP +40% of the bearer's (at most hers)",
     near(k.prop("atk"), atk0 + 800) && near(k.prop("def"), def0 + 160) && near(k.maxHp, max0 + Math.min(0.4 * v.maxHp, max0)), JSON.stringify({ atk: k.prop("atk"), def: k.prop("def"), hp: k.maxHp }));
   ok("Gaze replaced by Scorching Love and Grudge", E.isReplaced(k) && sk(k, "352_03").name === E.SCORCH_NAME);
-  ok("gate open again (serpent gone)", E.KIT.gate!(b, k, sk(k, "352_02")) === null || E.KIT.gate!(b, k, sk(k, "352_02")) === "ONCE_PER_ROUND");
+  b.environment.round = Number(b.environment.round ?? 0) + 1;
+  b.turn = Number(b.turn ?? 0) + 1;
+  ok("serpent gone, new turn and referee round: still used up (once per battle)", E.KIT.gate!(b, k, sk(k, "352_02")) === "ONCE_PER_BATTLE");
   const t = foes[0];
   const tMax = t.maxHp;
   m = b.trace.length;

@@ -41,7 +41,8 @@ import { resetAllyGuardCounts } from "../kernel/ally-guard.ts";
 import { rollStatusContest, reportResist } from "../kernel/resist.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import { bettingActive, isSummonUnit, skillById, entityById, markDef, noteValue, setNote, registerOwnerHandler,
-  ensureGlobalHandler, targetableFoes, applyContested, atkForTargeting, PERSIST, STATUS_TICK_TAG } from "./betting-shared.ts";
+  ensureGlobalHandler, targetableFoes, applyContested, atkForTargeting, PERSIST, STATUS_TICK_TAG, isVictim } from "./betting-shared.ts";
+import { countedDef, registerPierce, setCountedDef } from "./betting-pierce.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 import { inOwnTurn, installTurnTracker } from "./betting-scope.ts";
 
@@ -56,7 +57,6 @@ export const IZANAMI = Object.freeze({
 export const WITHER_ID = "5571_1", RUIN_ID = "5572_1", SINK_ID = "sink";
 export const BRINK_ID = "betting:557:brink", TRANCE_ID = "betting:557:trance";
 const TICK_TAG = STATUS_TICK_TAG + "凋零";
-const DEF_CONSTANT = 300;   // kernel/damage.ts defenseMultiplier = 300 / (300 + def)
 const N_BRINK_USED = "557:brinkUsed:", N_BRINK_COUNT = "557:brinkCount:", N_TRANCE = "557:trance:";
 const LAST_PRIORITY = -100;  // DEATH_PREVENTION, higher runs first: after every effect that may keep the target alive
 
@@ -193,7 +193,7 @@ function dance(x: any): Hook {
     run: async (battle, z, hurt, primary) => {
       const ratio = IZANAMI.danceRatio / 100;
       const foes = targetableFoes(battle, z);
-      const main = primary?.alive && primary.teamId !== z.teamId ? primary : foes[0];
+      const main = primary?.alive && isVictim(z, primary) ? primary : foes[0];
       if (!main) return;
       const order = [main, ...foes.filter(v => v.id !== main.id)];
       hurt.push(...order.filter(v => !hurt.includes(v)));
@@ -242,10 +242,7 @@ function onBeforeDamage(battle: any, ctx: any): void {
   const ignore = ignoredDef(battle, src, res.type), old = Number(res.defenseMultiplier);
   if (ignore > 0 && old > 0 && old < 1) {
     // Start from the DEF still counted, so that it adds up with another "ignores DEF" effect.
-    const counted = DEF_CONSTANT / old - DEF_CONSTANT;
-    const next = DEF_CONSTANT / (DEF_CONSTANT + Math.max(0, counted - ignore));
-    res.final *= next / old;
-    res.defenseMultiplier = next;
+    setCountedDef(ctx, countedDef(res) - ignore);
   }
   if (res.type === DamageType.NORMAL && dst.hasStatus(SINK_ID) && inOwnTurn(battle, src) && (isIzanami(src) || ruinOf(src))) {
     res.final *= 1 + IZANAMI.sinkBonus;
@@ -316,7 +313,7 @@ function install(battle: any, entities: Entity[]): Installed {
   ensureGlobalHandler(battle, "betting:557:turn-end", EV.TURN_END, async (ctx: any) => {
     if (ctx?.actor?.alive && realTurn(ctx)) await tickWither(battle, ctx.actor);
   });
-  ensureGlobalHandler(battle, "betting:557:damage", EV.BEFORE_DAMAGE, (ctx: any) => onBeforeDamage(battle, ctx));
+  registerPierce(battle, "betting:557:damage", (ctx: any) => onBeforeDamage(battle, ctx));
   for (const z of units) installFor(battle, z);
   return units.map(z => ({ entityId: z.id, mechanic: "湮灭 25% Wither · 神赐之吻 Ruin (ignore 100 DEF +40/level, DEF -100/level, max 5; 1-HP guard; recast -50% max HP; first 1 HP ⇒ SPD / Crit DMG +50% 2 turns; free at battle start) · 灭世之舞 120% all + Wither 2 turns + Sinking, 120% + Trance on the highest-HP enemy" }));
 }

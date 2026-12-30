@@ -51,8 +51,9 @@ import { grantExtraTurn } from "../kernel/extra-turn.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, noteValue, setNote,
-  setStackedStatus, stacksOn, shiftBar, untargetableInBetting, isDebuffOrControl, kbBaseAtk, payOrFallback, PERSIST,
+  setStackedStatus, stacksOn, shiftBar, untargetableInBetting, isDebuffOrControl, kbBaseAtk, payOrFallback, PERSIST, isVictim
 } from "./betting-shared.ts";
+import { countedDef, setCountedDef } from "./betting-pierce.ts";
 import { inOwnTurn, installTurnTracker } from "./betting-scope.ts";
 
 export const VM = Object.freeze({
@@ -224,7 +225,7 @@ function seal(battle: any, m: Entity, v: Entity): void {
 export async function castDream(battle: any, m: Entity, primary: Entity | null): Promise<void> {
   const foes = foesOf(battle, m);
   const pool = foes.filter(v => !isSummonUnit(v)).length ? foes.filter(v => !isSummonUnit(v)) : foes;
-  const target = primary && primary.alive && primary.teamId !== m.teamId && !untargetableInBetting(primary) ? primary : (pool.length ? highestHp(pool) : null);
+  const target = primary && primary.alive && isVictim(m, primary) && !untargetableInBetting(primary) ? primary : (pool.length ? highestHp(pool) : null);
   const old = await ignite(battle, m, "梦虚空境：重新附身");
   if (target && target.alive) {
     possess(battle, m, target, "梦虚空境");
@@ -257,7 +258,7 @@ function breath(orig: any): any {
       const hits = 1 + faceless(self);
       battle.trace.push({ t: "SKILL_CAST", actor: self.id, skill: name, cost: VM.breathCost, target: target?.id ?? null, hits });
       if (!(await payOrFallback(battle, self, sk, VM.breathCost, target, !!opts?.free))) return;
-      let v: Entity | null = target?.alive && target.teamId !== self.teamId ? target : null;
+      let v: Entity | null = target?.alive && isVictim(self, target) ? target : null;
       for (let h = 0; h < hits; h++) {
         if (!self.alive) return;
         if (!v || !v.alive) {
@@ -291,10 +292,7 @@ function onBeforeDamage(battle: any, m: Entity, ctx: any): void {
   const ignore = VM.facelessDef * faceless(m) + (inBlackLight(m) ? VM.blackDef : 0);
   const old = res.defenseMultiplier;
   if (!(ignore > 0) || !(old > 0) || old >= 1) return;
-  const def = Math.max(0, dst.prop("def"));
-  const next = 300 / (300 + Math.max(0, def - ignore));
-  res.final *= next / old;
-  res.defenseMultiplier = next;
+  setCountedDef(ctx, countedDef(res) - ignore);
 }
 
 async function onAfterDamage(battle: any, m: Entity, ctx: any): Promise<void> {

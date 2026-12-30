@@ -34,7 +34,7 @@ import { StatusBook } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, noteValue, setNote,
-  untargetableInBetting, applyContested, entityById,
+  untargetableInBetting, applyContested, entityById, isVictim
 } from "./betting-shared.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 import { inOwnTurn } from "./betting-scope.ts";
@@ -92,7 +92,7 @@ function damageHook(x: any): any {
   return {
     kind: "KOI_TAIL_WHIP",
     run: async (battle: any, k: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== k.teamId ? primary : null;
+      const v = primary?.alive && isVictim(k, primary) ? primary : null;
       if (!v) return;
       hurt.push(v);
       await strike(battle, k, v, ratio, x.name ?? "尾鞭", 1);

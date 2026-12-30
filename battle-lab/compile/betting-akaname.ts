@@ -19,7 +19,7 @@ import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, stacksOn, setStackedStatus, isDebuffOrControl, isControlDef,
-  applyContested,
+  applyContested, isVictim
 } from "./betting-shared.ts";
 
 export const AKANAME = Object.freeze({ cap: 4, dispels: 3, resPerStack: -0.15, hitDown: -0.25, hitTurns: 1, s1Ratio: 120 });
@@ -42,7 +42,7 @@ function filthy(x: any): Hook | null {
   return {
     kind: "FILTHY",
     run: async (battle, a, hurt, primary) => {
-      const t = primary && primary.alive && primary.teamId !== a.teamId ? primary : null;
+      const t = primary && primary.alive && isVictim(a, primary) ? primary : null;
       if (!t) return;
       if (!hurt.includes(t)) hurt.push(t);
       const ratio = Number(x.damage?.[0]?.ratioMax ?? x.damage?.[0]?.ratio ?? AKANAME.s1Ratio) / 100;

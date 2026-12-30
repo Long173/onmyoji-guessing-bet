@@ -6,6 +6,8 @@
 //   火鼠裘 280_02   · 唯一效果. When Kaguya is attacked she has 40% (L3) to gain 1 onibi; while her 龙首之玉 illusion
 //                    is up, any ally being attacked triggers it too. An AoE / multi-hit attack triggers it at
 //                    most once (one roll per attack action).
+//                  · Awakened (vdlonmyoji 2802 awake, Global en-text 280_02) 先机: casts 龙首之玉 at battle start, free. No
+//                    casting turn of hers to exclude, so the illusion covers her first 2 turns.
 //   龙首之玉 280_03 · Illusion for 2 turns, counted on Kaguya's own turns (same convention as the other
 //                    illusion in this mode, 鲸汐千姬: the casting turn does not count). Allies: +25% DEF (L4),
 //                    +20% effect RES (L5) (the compiler kept only the base 15% DEF), 67% chance of 1 onibi at
@@ -18,9 +20,9 @@
 //   AI (data/kb/ai.json): 3技能 when she is not in her illusion or it has 1 turn left, otherwise normal attack.
 import type { Entity } from "../kernel/entity.ts";
 import { EV, DamageType } from "../kernel/types.ts";
-import { fieldsOf, clearField } from "../kernel/field.ts";
-import type { FieldState } from "../kernel/field.ts";
-import { bettingActive, isSummonUnit, skillById, entityById, ensureGlobalHandler, gainOrbs, levelNumber } from "./betting-shared.ts";
+import { fieldsOf, clearField, createField } from "../kernel/field.ts";
+import type { FieldState, FieldSpec } from "../kernel/field.ts";
+import { bettingActive, isSummonUnit, skillById, entityById, ensureGlobalHandler, registerOwnerHandler, gainOrbs, levelNumber } from "./betting-shared.ts";
 import { currentHit } from "./betting-scope.ts";
 
 export const KAGUYA = Object.freeze({
@@ -99,15 +101,29 @@ export function kaguyaRuleSkill(battle: any, self: Entity, costOf: (sk: any) => 
   return basic ? { skill: basic, rule: want ? "辉夜姬: 鬼火不足 → 普攻" : "辉夜姬: 幻境剩余" + left + "回合 → 普攻" } : null;
 }
 
+/** Counts the open illusion on Kaguya's own turns (tickKaguya) instead of globally. */
+function countOnOwnTurns(battle: any, self: Entity, ill: any, skill: string): void {
+  ill.expiresTurn = Number.MAX_SAFE_INTEGER;
+  ill.ownerTurnsLeft = KAGUYA.illusionTurns;
+  ill.openedTurn = Number(battle.turn ?? 0);
+  battle.trace.push({ t: "FIELD_DURATION", name: ill.name, owner: self.id, turns: KAGUYA.illusionTurns, counted: "OWNER_TURNS", skill });
+}
+
+/** 火鼠裘 (awakened) 先机: 龙首之玉 cast for free at battle start (唯一效果: not over an illusion already up). */
+function upperHand(battle: any, k: Entity): void {
+  const jewel = skillById(k, "280_03");
+  if (!k.alive || !jewel || kaguyaIllusion(battle, k.teamId)) return;
+  battle.trace.push({ t: "SUBCAST", actor: k.id, ref: "280_03", skill: jewel.name, target: k.id, clause: "[tips_7]先机：施放『龙首之玉』" });
+  const ill = createField(battle, k, KAGUYA_PATCHES["280_03"].patch.field as FieldSpec);
+  if (ill) countOnOwnTurns(battle, k, ill, jewel.name);
+}
+
 /** After an active cast (MAX): illusion bookkeeping and the 10% onibi removal of the normal attack. */
 export function kaguyaAfterCast(battle: any, self: Entity, x: any): void {
   if (x?.id === "280_03") {
     const ill: any = kaguyaIllusion(battle, self.teamId);
     if (!ill) return;
-    ill.expiresTurn = Number.MAX_SAFE_INTEGER;   // counted on Kaguya's turns (tickKaguya), not globally
-    ill.ownerTurnsLeft = KAGUYA.illusionTurns;
-    ill.openedTurn = Number(battle.turn ?? 0);
-    battle.trace.push({ t: "FIELD_DURATION", name: ill.name, owner: self.id, turns: KAGUYA.illusionTurns, counted: "OWNER_TURNS", skill: x.name });
+    countOnOwnTurns(battle, self, ill, x.name);
     return;
   }
   if (x?.id === "280_01") {
@@ -193,7 +209,8 @@ export function installKaguya(battle: any, entities: Entity[], nominalOf: (actor
     if (!x) continue;
     const chance = levelNumber(x, /触发概率增至(\d+)%/, /有(\d+)%概率获得1点鬼火/, 30) / 100;
     ensureGlobalHandler(battle, "betting:280:fire-rat:" + k.id, EV.AFTER_DAMAGE, (ctx: any) => onAttacked(battle, k, ctx, chance));
-    out.push({ entityId: k.id, mechanic: "龙首之玉幻境 / 火鼠裘" });
+    registerOwnerHandler(battle, "betting:280:upper-hand:" + k.id, k.id, EV.BATTLE_START, () => upperHand(battle, k));
+    out.push({ entityId: k.id, mechanic: "龙首之玉幻境 (先机) / 火鼠裘" });
   }
   return out;
 }

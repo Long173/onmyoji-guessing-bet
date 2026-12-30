@@ -19,8 +19,9 @@
 //   AI (hand-written, KB rows): locked => 祷言 on the ally with the lowest HP value (herself included); unlocked => 祸咒 (KB
 //        target rule); onibi short => basic.
 // Readings (unverified — listed in the coverage note):
-//   · The L5 free 祷言 goes on without Veils (L2 and L4 name the Veil as a condition, L5 does not).
-//   · HP loss leaves at least 1 HP (the text does not say whether it can kill). Summons lose HP too.
+//   · The L5 free 祷言 needs a Veil: it stops once the last one is gone (user ruling 2026-12-24).
+//   · The 10% HP loss of 祸咒 can kill any unit, allies and herself included (user ruling 2026-12-24); a unit that cannot die
+//     by a status keeps 1 HP. Summons lose HP too. All losses land first, then the deaths are resolved, enemies first.
 //   · "单体伤害" = the running hit is not an all-enemy hit (as Komatsumaru): every hit of a multi-hit attack costs a Veil.
 //   · Damage amounts include the part absorbed by shields. A lethal hit triggers nothing.
 //   · 祸咒: her own 10% loss comes after the Corrosion, so it also hits the bearer.
@@ -37,7 +38,7 @@ import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureShieldTicker, grantTimedShield, setStackedStatus,
   stacksOn, shiftBar, controlsOn, noteValue, setNote, targetableFoes, foeUnits, applyContested, withEnemiesSuppressed,
-  untargetableInBetting, STATUS_TICK_TAG, PERSIST,
+  untargetableInBetting, STATUS_TICK_TAG, PERSIST, isVictim
 } from "./betting-shared.ts";
 import { currentHit, inOwnTurn, installTurnTracker, isAoeHit } from "./betting-scope.ts";
 
@@ -45,7 +46,7 @@ export const MAGATSUHI = Object.freeze({
   veils: 7, castVeils: 1, ownTurnVeils: 2, shield: 0.1, ownTurnShield: 0.2, shieldTurns: 2,
   reflect: 0.45, immuneAbove: 3, teamDamage: 0.4, teamTurns: 2, critDamage: 0.27, bigHit: 0.1,
   goneRes: 1, goneBar: 0.5, unlockHeal: 0.25,
-  curse: 0.2, counterFactor: 0.5, corrosionTurns: 1, hpLoss: 0.1, hpLossCapAtk: 9, hpFloor: 1,
+  curse: 0.2, counterFactor: 0.5, corrosionTurns: 1, hpLoss: 0.1, hpLossCapAtk: 9,
 });
 export const VEIL_ID = "bet:5702_1", CORROSION_ID = "bet:5703_1", WARD_ID = "bet:570_ward", RES_ID = "bet:570_res", FURY_ID = "bet:570_fury";
 export const SHIELD_TAG = "bet570prayer";
@@ -166,7 +167,7 @@ function actionKey(battle: any): string {
 async function onAllyDamage(battle: any, m: Entity, ctx: any, answered: { action: string | null }): Promise<void> {
   const a: Entity | undefined = ctx?.input?.target;
   if (!a || a.teamId !== m.teamId || isSummonUnit(a) || !a.alive || a.hpZero || m.hpZero) return;
-  if (isMarkDamage(ctx) || !(damageTaken(ctx) > a.maxHp * MAGATSUHI.bigHit) || controlsOn(m).length) return;
+  if (veilsOf(m) <= 0 || isMarkDamage(ctx) || !(damageTaken(ctx) > a.maxHp * MAGATSUHI.bigHit) || controlsOn(m).length) return;
   const key = actionKey(battle), sk = skillById(m, "570_02");
   if (answered.action === key || !sk) return;
   answered.action = key;
@@ -182,14 +183,18 @@ async function corrode(battle: any, m: Entity, amount: number): Promise<void> {
   if (bearers.length) await markDamage(battle, m, bearers, amount, CORROSION);
 }
 
-/** Every unit loses 10% of its max HP (cap 900% of her initial ATK, at least 1 HP left). */
-function drainAll(battle: any, m: Entity): void {
+/** Read-only check: kernel findPreventLethal uses up a layer. */
+const cannotDie = (u: Entity): boolean => u.statuses.some(s => !!s.def.preventsLethal);
+
+/** Every unit loses 10% of its max HP (cap 900% of her initial ATK); the loss can kill. */
+async function drainAll(battle: any, m: Entity): Promise<void> {
   const cap = Number(m.base.atk) * MAGATSUHI.hpLossCapAtk;
-  for (const u of [...targetableFoes(battle, m), ...(battle.teams[m.teamId].aliveAll() as Entity[])]) {
-    if (!u.alive || u.hpZero) continue;
-    const loss = Math.min(u.maxHp * MAGATSUHI.hpLoss, cap, u.hp - MAGATSUHI.hpFloor);
+  const units = [...targetableFoes(battle, m), ...(battle.teams[m.teamId].aliveAll() as Entity[])].filter(u => u.alive && !u.hpZero);
+  for (const u of units) {
+    const loss = Math.min(u.maxHp * MAGATSUHI.hpLoss, cap, cannotDie(u) ? u.hp - 1 : u.hp);
     if (loss > 0) battle.lose(u, loss);
   }
+  for (const u of units) if (u.hpZero && !u.dead) await battle.resolveLethal(u, m.id);
 }
 
 /** Units whose running 祸咒 is the L5 counter (half damage ratio). */
@@ -201,7 +206,7 @@ function damageHook(x: any): Hook | null {
     kind: "MAGATSUHI570_CURSE",
     run: async (battle, m, hurt, primary) => {
       const foes = targetableFoes(battle, m);
-      const target = primary?.alive && primary.teamId !== m.teamId ? primary : foes[0];
+      const target = primary?.alive && isVictim(m, primary) ? primary : foes[0];
       if (!target) return;
       const ratio = MAGATSUHI.curse * (countering.has(m) ? MAGATSUHI.counterFactor : 1);
       await battle.withinResolution({ id: "HIT:" + CURSE + "#1", type: "HIT" }, async () => {
@@ -212,7 +217,7 @@ function damageHook(x: any): Hook | null {
         }
       });
       await applyContested(battle, m, target, corrosionDef(), null, bearerTurns(battle, m, MAGATSUHI.corrosionTurns), [], { skill: CURSE, ref: "5703_1" });
-      drainAll(battle, m);
+      await drainAll(battle, m);
     },
   };
 }

@@ -16,8 +16,7 @@
 //          source for 1 turn (L3). Cast: 40% base chance to disarm every enemy for 1 turn (L2). Battle start: barrier (L5).
 //          In Bloom 雀舞斩棘 (3 onibi) · 4 x 45% ATK on every enemy, then 2 x 60% (L4) ignoring 240 DEF (L5); 100% base
 //          chance to disarm for 2 turns. The first cast of each Bloom has 8 x 45%.
-//   Disarm (tips_114) · the engine only seals the souls; while she is in the battle a disarmed unit also cannot use its
-//          basic attack (its action is lost), and a dispelled disarm leaves -20% basic attack damage for 1 turn.
+//   Disarm: the shared rule (no basic attack, -20% after a dispel) lives in betting-disarm.ts.
 //   AI · compiled KB rules, kept: they resolve to the Bloom skills because those keep the skill ids.
 // Readings (unverified):
 //   · The two slashes hit every enemy, and the first-cast doubling covers the 4 attacks only, not the slashes.
@@ -37,8 +36,9 @@ import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, applyContested,
   setStackedStatus, stacksOn, isControlDef, isDebuffOrControl, noteValue, setNote, passiveSuppressed, payOrFallback,
-  targetableFoes,
+  targetableFoes, isVictim
 } from "./betting-shared.ts";
+import { DISARM_ID } from "./betting-disarm.ts";
 import { installTurnTracker, inOwnTurn, isAoeHit, currentSkillOf } from "./betting-scope.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 import { bettingCostOf } from "./betting-senhime.ts";
@@ -52,10 +52,9 @@ export const KUJAKU = Object.freeze({
   danceCost: 3, danceHits: 4, danceRatio: 0.45, danceDisarm: 1, danceDisarmTurns: 2,
   extraHits: 2, extraRatio: 0.6, extraPierce: 240,
   barrierTurns: 2, barrierRes: 0.3, barrierSingle: 0.3, barrierSelf: 0.3, barrierDisarm: 0.4,
-  weakBasic: 0.2, weakTurns: 1,
 });
-export const FEATHER_ID = "bet:5503_1", BLOOM_ID = "bet:5504_1", WARD_ID = "bet:550_ward", WEAK_ID = "bet:550_weakBasic";
-export const DISARM_ID = "disarm", BARRIER_NAME = "雀羽结界";
+export const FEATHER_ID = "bet:5503_1", BLOOM_ID = "bet:5504_1", WARD_ID = "bet:550_ward";
+export const BARRIER_NAME = "雀羽结界";
 const PASSIVE = "羽化", REALM = "迷离之境", SLASH = "流羽斩", DANCE = "雀舞斩棘";
 const N_FIRST = "bet:550:firstDance=";
 const ATK_TAG = "bet:550:bloomAtk", RES_TAG = "bet:550:barrierRes";
@@ -66,8 +65,6 @@ const bloomDef = () => markDef({ id: BLOOM_ID, name: "开屏", category: StatusC
   desc: "【通用、印记】无法获得孔雀翎。暴击提升40%，效果命中提升75%。" }, StatusBook);
 const wardDef = () => markDef({ id: WARD_ID, name: "开屏·羽护", category: StatusCategory.COMMON_MARK, durationPolicy: "TARGET_TURN",
   immuneTo: ["DAMAGE", "DEBUFF"], desc: "处于开屏姿态时，自身回合内免疫减益与伤害。" }, StatusBook);
-const weakDef = () => markDef({ id: WEAK_ID, name: "缴械·余势", category: StatusCategory.DEBUFF_STATE, durationPolicy: "TARGET_TURN",
-  desc: "缴械被驱散：普攻伤害降低20%，持续1回合。" }, StatusBook);
 
 export const isKujaku = (e: Entity): boolean => !isSummonUnit(e) && !!skillById(e, "550_02") && !!skillById(e, "550_03");
 export const feathersOf = (k: Entity): number => stacksOn(k, FEATHER_ID);
@@ -94,27 +91,6 @@ async function disarm(battle: any, k: Entity, v: Entity, p: number, turns: numbe
     return;
   }
   await applyContested(battle, k, v, bearerTurnControl(DISARM_ID), p, bearerTurns(battle, v, turns), [], { skill, ref: "CONTROL:" + DISARM_ID });
-}
-
-/** The lost action of a disarmed unit: no execute, so the engine only logs it (no SKILL_END). */
-const NO_BASIC = Object.freeze({ name: "缴械", cost: 0, ir: null });
-
-/**
- * A disarmed unit cannot use its basic attack. The engine writes the chosen skill to `ctx.skill` in several places (AI,
- * forced basic, counterattack), all after SKILL_SELECT: an accessor on this action's ctx covers them all.
- */
-function forbidBasic(ctx: any): void {
-  const a: Entity | undefined = ctx?.actor;
-  if (!a?.hasStatus(DISARM_ID)) return;
-  const filter = (sk: any): any => (sk && sk === basicOf(a) && a.hasStatus(DISARM_ID) ? NO_BASIC : sk);
-  let chosen = filter(ctx.skill);
-  Object.defineProperty(ctx, "skill", { configurable: true, enumerable: true, get: () => chosen, set: (sk: any) => { chosen = filter(sk); } });
-}
-
-function onDisarmDispelled(battle: any, ctx: any): void {
-  const e: Entity | undefined = ctx?.entity;
-  if (ctx?.status !== DISARM_ID || ctx.by !== "DISPEL" || !e?.alive) return;
-  e.addStatus(weakDef(), Number(ctx.src ?? e.id), 1, bearerTurns(battle, e, KUJAKU.weakTurns), [], 1);
 }
 
 // ───────────────────────── 羽化: Feathers and Bloom ─────────────────────────
@@ -205,7 +181,7 @@ function bloomSlash(orig: any): any {
     ...orig, name: SLASH, bloomOf: orig,
     ir: formIr(orig, { name: SLASH, damage: [{ ratio: KUJAKU.slashRatio * 100, type: DamageType.NORMAL, base: "atk" }], targeting: ["敌方目标"] }),
     execute: async (battle: any, k: Entity, target: Entity) => {
-      const v = target?.alive && target.teamId !== k.teamId ? target : targetableFoes(battle, k)[0];
+      const v = target?.alive && isVictim(k, target) ? target : targetableFoes(battle, k)[0];
       beginCast(battle, k, sk, v ?? null, 0, 1);
       if (!v) return;
       recordCast(k, SLASH, { targetId: v.id, paid: 0, fellBack: false });
@@ -323,14 +299,6 @@ async function afterCast(battle: any, k: Entity, x: any, target?: Entity): Promi
 
 function installGlobals(battle: any): void {
   installTurnTracker(battle);
-  ensureGlobalHandler(battle, "betting:550:no-basic", EV.SKILL_SELECT, forbidBasic);
-  ensureGlobalHandler(battle, "betting:550:disarm-dispelled", EV.STATUS_REMOVE, (ctx: any) => onDisarmDispelled(battle, ctx));
-  ensureGlobalHandler(battle, "betting:550:weak-basic", EV.BEFORE_DAMAGE, (ctx: any) => {
-    const src: Entity | undefined = ctx?.input?.source;
-    if (!src?.hasStatus(WEAK_ID) || ctx.result.ignoresModifiers) return;
-    const sk = currentSkillOf(battle, src);
-    if (sk && sk === basicOf(src)) ctx.result.final *= 1 - KUJAKU.weakBasic;
-  });
 }
 
 function installUnit(battle: any, k: Entity): void {
@@ -369,7 +337,7 @@ function install(battle: any, entities: Entity[]): Installed {
   installGlobals(battle);
   return units.map(k => {
     installUnit(battle, k);
-    return { entityId: k.id, mechanic: "Feathers (+15% effect hit each, +50% SPD at 5, each gain dispels 1 per ally) · Bloom at 5 (3 own turns: +40% crit, +75% effect hit, ATK +1% per 1% effect hit, immune in her own turns, 流羽斩 200% / 雀舞斩棘 4-8 x 45% + 2 x 60%) · Feather Barrier 2 own turns (enemies -30% RES / single-target damage, she takes -30%, 40% disarm on the attacker of the lowest-HP ally) · disarmed units cannot use the basic attack" };
+    return { entityId: k.id, mechanic: "Feathers (+15% effect hit each, +50% SPD at 5, each gain dispels 1 per ally) · Bloom at 5 (3 own turns: +40% crit, +75% effect hit, ATK +1% per 1% effect hit, immune in her own turns, 流羽斩 200% / 雀舞斩棘 4-8 x 45% + 2 x 60%) · Feather Barrier 2 own turns (enemies -30% RES / single-target damage, she takes -30%, 40% disarm on the attacker of the lowest-HP ally)" };
   });
 }
 

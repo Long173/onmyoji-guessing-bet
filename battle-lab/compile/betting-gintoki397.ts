@@ -30,7 +30,7 @@ import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, setStackedStatus, stacksOn,
-  applyContested, controlsOn, entityById, shiftBar, targetableFoes, untargetableInBetting,
+  applyContested, controlsOn, entityById, shiftBar, targetableFoes, untargetableInBetting, isVictim
 } from "./betting-shared.ts";
 import { installTurnTracker, inOwnTurn } from "./betting-scope.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
@@ -126,7 +126,7 @@ function damageHook(x: any): Hook | null {
     kind: "GINTOKI397_SILVER_SOUL",
     run: async (battle, o, hurt, primary) => {
       const foes = targetableFoes(battle, o);
-      const chosen = primary?.alive && primary.teamId !== o.teamId ? primary : foes[0];
+      const chosen = primary?.alive && isVictim(o, primary) ? primary : foes[0];
       if (!chosen) return;
       const victims = [chosen, ...foes.filter(f => f.id !== chosen.id)];
       hurt.push(...victims);

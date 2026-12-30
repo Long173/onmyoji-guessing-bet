@@ -39,6 +39,7 @@ import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, applyContested,
   setStackedStatus, stacksOn, entityById, untargetableInBetting, passiveSuppressed, STATUS_TICK_TAG,
 } from "./betting-shared.ts";
+import { registerPierce, setCountedDef } from "./betting-pierce.ts";
 import { inOwnTurn, installTurnTracker, currentSkillOf } from "./betting-scope.ts";
 import { onBarIncrease } from "./betting-bar.ts";
 
@@ -134,9 +135,7 @@ function tickDefIgnore(battle: any, ctx: any): void {
   if (!(ignore > 0) || !res || !dst || ctx?.input?.skillTag !== TICK_TAG) return;
   const old = Number(res.defenseMultiplier), def = Math.max(0, dst.prop("def"));
   if (!(old > 0 && old < 1 && def > 0)) return;
-  const next = 300 / (300 + Math.max(0, def - ignore));
-  res.final *= next / old;
-  res.defenseMultiplier = next;
+  setCountedDef(ctx, def - ignore);
 }
 
 /** End of the bearer's turn with 7 stacks: L4 heal of the source, −5 stacks, soul seal (100% base, contested). */
@@ -230,7 +229,7 @@ function install(battle: any, entities: Entity[]): Installed {
     const v: Entity | undefined = ctx?.actor;
     if (v && realTurn(ctx)) await fullPowder(battle, v);
   });
-  ensureGlobalHandler(battle, "betting:384:defignore", EV.BEFORE_DAMAGE, (ctx: any) => tickDefIgnore(battle, ctx));
+  registerPierce(battle, "betting:384:defignore", (ctx: any) => tickDefIgnore(battle, ctx));
   for (const k of units) {
     registerOwnerHandler(battle, "betting:384:cut:" + k.id, k.id, EV.BEFORE_DAMAGE, (ctx: any) => damageCut(k, ctx), "ALL", { passive: true });
     registerOwnerHandler(battle, "betting:384:heal:" + k.id, k.id, EV.HEAL, (ctx: any) => rougeExtra(battle, k, ctx?.target, "受到生命回复"), "ALL", { passive: true });

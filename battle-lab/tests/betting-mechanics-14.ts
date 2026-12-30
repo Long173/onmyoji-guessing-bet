@@ -508,6 +508,12 @@ sec("[A3] 明灯 (passive): 40% − 3%/onibi at another allied shikigami's turn 
   await b.damage(ally, foe, 1000, DamageType.TRUE, 1, null);
   const boost = since(b, mark).find(t => t.t === "DAMAGE_BOOST" && t.by === "明灯");
   ok("明灯 damage ×(1 + 5% × 4 onibi) = ×1.2", !!boost && near(boost.mul, 1.2, 1e-9), JSON.stringify(boost ?? null));
+  const boostWithin = async (skill: any) => {
+    const from = b.trace.length;
+    await b.withinResolution({ id: "SKILL:" + skill.name, type: "SKILL" }, () => b.damage(ally, foe, 1000, DamageType.TRUE, 1, null));
+    return since(b, from).some(t => t.t === "DAMAGE_BOOST" && t.by === "明灯");
+  };
+  ok("明灯: a basic attack is not boosted, the 3rd skill is", !(await boostWithin(sk(ally, "206_01"))) && await boostWithin(sk(ally, "206_03")));
   await b.damage(foe, a, a.hp * 10, DamageType.TRUE, 1, null);
   if (b.processDeaths) await b.processDeaths();
   if (b.drainEvents) await b.drainEvents();

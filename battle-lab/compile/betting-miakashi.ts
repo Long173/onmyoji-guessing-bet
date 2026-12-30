@@ -85,6 +85,7 @@ async function afterCast(battle: any, self: Entity, x: any): Promise<boolean> {
       const st = v.statuses.find(s => s.def.dispellable && isDebuffOrControl(s.def));
       if (!st || !v.dispel(st.def.id)) break;
       battle.trace.push({ t: "STATUS_REMOVE", id: v.id, status: st.def.id, name: st.def.name, by: "DISPEL", side: "ALLY", what: isControlDef(st.def) ? "CONTROL" : "DEBUFF", src: self.id, skill: x.name });
+      battle.queueEvent(EV.STATUS_REMOVE, { battle, entity: v, status: st.def.id, name: st.def.name, by: "DISPEL", side: "ALLY", what: isControlDef(st.def) ? "CONTROL" : "DEBUFF", src: self.id, skill: x.name }, v.id, v.teamId);
     }
   }
   for (const v of battle.enemiesOf(self.teamId) as Entity[]) if (v.alive && karmaOn(v, self) >= MIAKASHI.karmaCap) bind(battle, self, v, "召唤明识灯：携带3层业障的敌方陷入拘魂");

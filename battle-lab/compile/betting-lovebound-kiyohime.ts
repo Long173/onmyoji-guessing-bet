@@ -11,7 +11,7 @@
 //   缠心 Heart Entwined (352_01) · 100% (L4) ATK on the target. Each of her attacks (basic, Gaze, Scorching): Lv.5
 //        Poison on the target for 5 bearer turns (−10% SPD; indirect damage taken counts as −50 DEF) and −50 DEF until
 //        the end of the battle (max −500).
-//   蚀骨 Bone Corrosion (352_02, 0 onibi, once per round) · Grudge on a non-summon enemy (KB: highest ATK) and summons
+//   蚀骨 Bone Corrosion (352_02, 0 onibi, once per battle) · Grudge on a non-summon enemy (KB: highest ATK) and summons
 //        the Serpent Spirit (untargetable, inherits her attributes, evicts the summon in her side's slot). Serpent turn:
 //        200% ATK on the Grudge bearer + Grudge Flame (1 bearer turn). L2 each serpent attack: her +30% bar. L3 strikes
 //        once on summon. L4 while it is on the field she takes −40% damage. L5 after each Grudge bearer turn: one more
@@ -28,7 +28,7 @@
 //        trigger −8% max HP (down to 20% of the battle-start max HP).
 //   爱怨灼身 Scorching Love and Grudge (wiki; replaces Gaze, 3 onibi) · 3 × 100% (L4) on the target, each hit +1 Pupil
 //        Gu (1 of her turns) and L5 −7% max HP (down to 20%); then Grudge Flame on every enemy for 3 bearer turns.
-//   AI (hand-written) · no serpent on the field and not cast this round ⇒ Bone Corrosion; else Gaze / Scorching when
+//   AI (hand-written) · no serpent on the field and not cast yet ⇒ Bone Corrosion; else Gaze / Scorching when
 //        affordable; else basic. Basic target: compiled (below 20% HP first); Gaze: compiled (KB "random").
 // Readings (unverified, listed in the coverage note):
 //   · "Each attack" = each of her attack casts, once on the main target. One Poison per Kiyohime (refreshed); Poison is
@@ -38,7 +38,7 @@
 //     death. Grudge Flame damage comes from her (the serpent inherits her attributes), also after the serpent left.
 //   · Max-HP cuts: 8% / 7% of the current max HP; pounce = the damage's final value. Absorbed HP raises max and current HP.
 //   · Scorching Love and Grudge's all-enemy Grudge Flame (3 turns) is from the wiki summary only.
-//   · "每回目限施放1次" = once per referee round (fallback: per turn, see betting-fengyang.ts).
+//   · "每回目限施放1次" = once per battle: a duel is a single 回目 (user, 2026-12-24).
 //   · Pupil Gu turns count her turn ends (SOURCE_TURN), +1 when applied in her own turn (that turn end not counted).
 import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV, StatusCategory } from "../kernel/types.ts";
@@ -50,8 +50,9 @@ import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, applyContested,
   setStackedStatus, stacksOn, shiftBar, entityById, noteValue, setNote, clearControls, atkForTargeting,
-  untargetableInBetting, PERSIST, STATUS_TICK_TAG,
+  untargetableInBetting, PERSIST, STATUS_TICK_TAG, isVictim
 } from "./betting-shared.ts";
+import { registerPierce, setCountedDef } from "./betting-pierce.ts";
 import { inOwnTurn, installTurnTracker } from "./betting-scope.ts";
 import { onBarAdjust } from "./betting-bar.ts";
 
@@ -65,9 +66,8 @@ export const KIYO = Object.freeze({
 export const POISON_ID = "bet:352_poison", DEFDOWN_ID = "bet:352_defdown", GRUDGE_ID = "bet:3522_1", GU_ID = "bet:3523_1";
 export const FLAME_ID = "bet:3526_1", POUNCE_ID = "bet:352_pounce";
 export const SCORCH_NAME = "爱怨灼身";
-const N_SERPENT = "352:serpent=", N_GRUDGE = "352:grudge=", N_REPLACED = "352:replaced", N_ROUND = "352:round=";
+const N_SERPENT = "352:serpent=", N_GRUDGE = "352:grudge=", N_REPLACED = "352:replaced", N_USED = "352:boneUsed=";
 const N_OWNER = "352:serpent-of=";
-const DEF_CONSTANT = 300;
 
 const poisonDef = () => markDef({ id: POISON_ID, name: "中毒", category: StatusCategory.DEBUFF_STATE, durationPolicy: "TARGET_TURN",
   dispellable: true, removable: true, desc: "【减益、状态】5级中毒：降低10%速度，受到间接伤害时，视同降低50点防御，多个中毒可叠加计算。" } as any, StatusBook);
@@ -146,7 +146,7 @@ async function hitOnce(battle: any, k: Entity, v: Entity, ratio: number, name: s
 }
 
 const mainTarget = (battle: any, k: Entity, primary: Entity | null): Entity | null =>
-  primary?.alive && primary.teamId !== k.teamId ? primary : (foesOf(battle, k)[0] ?? null);
+  primary?.alive && isVictim(k, primary) ? primary : (foesOf(battle, k)[0] ?? null);
 
 function basicHook(x: any): Hook {
   const name = x.name ?? "缠心";
@@ -231,9 +231,6 @@ async function flameTick(battle: any, v: Entity): Promise<void> {
 
 // ───────────────────────── Bone Corrosion / Serpent Spirit ─────────────────────────
 
-const roundKey = (battle: any): string =>
-  battle?.policies?.endgame?.mode === "REFEREE_ROUNDS" ? "r" + Number(battle.environment?.round ?? 0) : "t" + String(battle.turn ?? 0);
-
 function placeGrudge(battle: any, k: Entity, v: Entity): void {
   const old = entityById(battle, noteValue(k, N_GRUDGE) === null ? null : Number(noteValue(k, N_GRUDGE)));
   for (const st of [...(old?.statuses ?? [])]) if (st.def.id === GRUDGE_ID && st.sourceId === k.id) old!.expireStatus(st);
@@ -278,8 +275,8 @@ export async function serpentStrike(battle: any, s: Entity, why: string): Promis
 /** Bone Corrosion cast (run from SKILL_END: the compiled damage-less skill never reaches a damage hook). */
 export async function castBone(battle: any, k: Entity, primary: Entity | null): Promise<void> {
   const pool = foesOf(battle, k).filter(v => !isSummonUnit(v));
-  const v = primary?.alive && primary.teamId !== k.teamId && !isSummonUnit(primary) ? primary : (pool[0] ?? null);
-  setNote(k, N_ROUND, roundKey(battle));
+  const v = primary?.alive && isVictim(k, primary) && !isSummonUnit(primary) ? primary : (pool[0] ?? null);
+  setNote(k, N_USED, "yes");
   if (!v) return;
   placeGrudge(battle, k, v);
   const s = await summonSerpent(battle, k);
@@ -342,9 +339,7 @@ function onBeforeDamage(ctx: any): void {
   const n = poisonsOn(dst);
   const old = Number(res.defenseMultiplier);
   if (res.type === DamageType.INDIRECT && n > 0 && old > 0) {
-    const next = DEF_CONSTANT / (DEF_CONSTANT + Math.max(0, dst.prop("def") - KIYO.poisonDefPerLevel * KIYO.poisonLevel * n));
-    res.final *= next / old;
-    res.defenseMultiplier = next;
+    setCountedDef(ctx, dst.prop("def") - KIYO.poisonDefPerLevel * KIYO.poisonLevel * n);
   }
   // Grudge: +1% damage taken / −0.5% ATK per 1% HP lost, −30% ATK.
   if (dst.hasStatus(GRUDGE_ID)) res.final *= 1 + KIYO.grudgeTakenPerPct * 100 * lostFraction(dst);
@@ -369,7 +364,7 @@ function install(battle: any, entities: Entity[]): Installed {
   poisonDef(); defDownDef(); grudgeDef(); guDef(); flameDef(); pounceDef();
   installTurnTracker(battle);
   for (const e of battle.allEntities() as Entity[]) initialMaxHp(e);
-  ensureGlobalHandler(battle, "betting:352:before-dmg", EV.BEFORE_DAMAGE, (ctx: any) => onBeforeDamage(ctx));
+  registerPierce(battle, "betting:352:before-dmg", (ctx: any) => onBeforeDamage(ctx));
   ensureGlobalHandler(battle, "betting:352:after-dmg", EV.AFTER_DAMAGE, (ctx: any) => onAfterDamage(battle, ctx));
   ensureGlobalHandler(battle, "betting:352:death", EV.DEATH, (ctx: any) => onDeath(battle, ctx));
   ensureGlobalHandler(battle, "betting:352:turn-start", EV.TURN_START, async (ctx: any) => {
@@ -404,7 +399,7 @@ function install(battle: any, entities: Entity[]): Installed {
       if (dst?.id !== k.id || !res || !(res.final > 0) || !serpentOf(battle, k)) return;
       res.final *= 1 - KIYO.serpentGuard;
     }, "ALL", { passive: false });
-    out.push({ entityId: k.id, mechanic: "Heart Entwined 100% + per attack Lv.5 Poison 5 turns / −50 DEF (max 500) · Bone Corrosion (once per round: Grudge, Serpent Spirit 200% + Grudge Flame, L2 +30% bar, L3 strike on summon, L4 −40% damage taken, L5 strike after the bearer's turn; bearer death ⇒ return, controls removed, 40% attributes absorbed, Scorching Love and Grudge; lethal ⇒ pounce max-HP loss) · Gaze 3 × 100% + Pupil Gu (heal / bar-up nullified, L5 −8% max HP) · KB AI hand-written" });
+    out.push({ entityId: k.id, mechanic: "Heart Entwined 100% + per attack Lv.5 Poison 5 turns / −50 DEF (max 500) · Bone Corrosion (once per battle: Grudge, Serpent Spirit 200% + Grudge Flame, L2 +30% bar, L3 strike on summon, L4 −40% damage taken, L5 strike after the bearer's turn; bearer death ⇒ return, controls removed, 40% attributes absorbed, Scorching Love and Grudge; lethal ⇒ pounce max-HP loss) · Gaze 3 × 100% + Pupil Gu (heal / bar-up nullified, L5 −8% max HP) · KB AI hand-written" });
   }
   return out;
 }
@@ -423,11 +418,11 @@ function afterCast(_battle: any, self: Entity, x: any): boolean {
   return false;
 }
 
-/** Bone Corrosion: not with the serpent on the field, once per round, needs a non-summon enemy. */
+/** Bone Corrosion: not with the serpent on the field, once per battle, needs a non-summon enemy. */
 function gate(battle: any, self: Entity, sk: any): string | null {
   if (!bettingActive() || sk?.ir?.id !== "352_02" || !isKiyohime(self)) return null;
   if (serpentOf(battle, self)) return "SERPENT_ON_FIELD";
-  if (noteValue(self, N_ROUND) === roundKey(battle)) return "ONCE_PER_ROUND";
+  if (noteValue(self, N_USED) !== null) return "ONCE_PER_BATTLE";
   return foesOf(battle, self).some(v => !isSummonUnit(v)) ? null : "NO_NON_SUMMON_ENEMY";
 }
 

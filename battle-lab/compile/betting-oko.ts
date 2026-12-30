@@ -26,7 +26,7 @@ import { rollStatusContest, reportResist } from "../kernel/resist.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, stacksOn, setStackedStatus, applyContested,
-  untargetableInBetting, STATUS_TICK_TAG, noteValue, setNote,
+  untargetableInBetting, STATUS_TICK_TAG, noteValue, setNote, isVictim
 } from "./betting-shared.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 
@@ -66,7 +66,7 @@ function frenzyHook(x: any): Hook | null {
   return {
     kind: "SERPENT_FRENZY",
     run: async (battle, o, hurt, primary) => {
-      const t = primary?.alive && primary.teamId !== o.teamId ? primary : battle.enemiesOf(o.teamId).find((v: Entity) => v.alive);
+      const t = primary?.alive && isVictim(o, primary) ? primary : battle.enemiesOf(o.teamId).find((v: Entity) => v.alive);
       if (!t) return;
       hurt.push(t);
       const n = shadowStacks(t);

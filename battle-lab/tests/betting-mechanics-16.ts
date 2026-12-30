@@ -69,8 +69,11 @@ sec("[1] 鸩: 毒之华 stacks, tick of the bearer's max HP (cap 280% ATK), −1
   await disp(b, EV.TURN_START, big);
   const tick = since(b, mark).find((t: any) => t.t === "DAMAGE" && t.dst === big.id && t.src === c.id);
   const def = Math.max(0, big.prop("def")), cut = Math.max(0, def - CHIN.defPerStack * before);
-  const expectBase = Math.min(big.maxHp * CHIN.tick[before], c.prop("atk") * CHIN.hpCapAtk) * (300 + def) / (300 + cut);
-  ok("tick base = min(stack % of the bearer's max HP, 280% ATK), DEF −50 per stack", !!tick && Math.abs(tick.breakdown.base - expectBase) < 1, tick ? `base ${Math.round(tick.breakdown.base)} vs ${Math.round(expectBase)} (${before} stacks)` : "no tick");
+  const expectBase = Math.min(big.maxHp * CHIN.tick[before], c.prop("atk") * CHIN.hpCapAtk);
+  const bd = tick?.breakdown, crit = cut === 0 || bd?.crit.isCrit ? c.prop("crid") : 1;
+  const expectFinal = expectBase * crit * (300 / (300 + cut)) * bd?.modifiers.product * bd?.modifiers.env * bd?.float.value;
+  ok("tick counts the bearer's DEF −50 per stack", Math.abs(bd?.final - expectFinal) < 1, `${bd?.final} vs ${expectFinal} (DEF ${def} → ${cut})`);
+  ok("tick base = min(stack % of the bearer's max HP, 280% ATK)", !!tick && Math.abs(tick.breakdown.base - expectBase) < 1, tick ? `base ${Math.round(tick.breakdown.base)} vs ${Math.round(expectBase)} (${before} stacks)` : "no tick");
   ok("tick then −1 stack", poisonStacks(big) === before - 1, `${before} → ${poisonStacks(big)}`);
   b.teams[0].orbs.orb = 8;
   const hp0 = v.hp;

@@ -43,9 +43,10 @@ import { GOAL } from "../kernel/timeline.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, registerOwnerHandler, ensureGlobalHandler, noteValue, setNote,
-  isControlDef, isDebuffOrControl, passiveSuppressed, withEnemiesSuppressed, untargetableInBetting,
+  isControlDef, isDebuffOrControl, passiveSuppressed, withEnemiesSuppressed, untargetableInBetting, isVictim
 } from "./betting-shared.ts";
 import { currentSkillOf } from "./betting-scope.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const NEKO = Object.freeze({
   basicRatio: 62, auraBasicMult: 2, allyBasicDmg: 0.5,
@@ -152,7 +153,7 @@ export async function springCat(battle: any, k: Entity, s: Entity): Promise<void
         const pool = foesOf(battle, k);
         if (!pool.length || !k.alive) break;
         battle.rng.expect("nekogawa569_cat");
-        const v: Entity = battle.rng.pick(pool) ?? pool[0];
+        const v: Entity = randomHitTarget(battle, k, battle.rng.pick(pool) ?? pool[0]);
         await battle.withinResolution({ id: "HIT:泉水化猫#" + (h + 1), type: "HIT" },
           () => battle.damage(k, v, k.prop("atk") * NEKO.catRatio, DamageType.NORMAL, 1, null));
       }
@@ -251,7 +252,7 @@ function wrapTimeline(battle: any): void {
 function damageHook(x: any): Hook | null {
   if (!bettingActive() || x?.id !== "569_01") return null;
   return { kind: "NEKOGAWA_BASIC", run: async (battle, k, hurt, primary) => {
-    const v = primary && primary.alive && primary.teamId !== k.teamId ? primary : foesOf(battle, k)[0];
+    const v = primary && primary.alive && isVictim(k, primary) ? primary : foesOf(battle, k)[0];
     if (!v) return;
     if (!hurt.includes(v)) hurt.push(v);
     const d = x.damage?.[0];

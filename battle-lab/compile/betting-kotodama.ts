@@ -31,6 +31,7 @@
 //     30% turn-end damage and the Ink Spirit gains stop with her.
 //   · Deceptive Silence still counts as an action with a skill (SKILL_START / SKILL_END fire for the original skill).
 //   · "Gains more than 3 onibi" = more than 3 actually gained in one gain (the bar refill counts).
+import { MISCHIEF_ID } from "./betting-koroka274.ts";
 import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook, isActionPrevented } from "../kernel/status.ts";
@@ -81,6 +82,9 @@ async function costOf(battle: any, self: Entity, sk: any): Promise<number> {
 const strike = (battle: any, k: Entity, v: Entity, ratio: number, name: string, i: number) =>
   battle.withinResolution({ id: "HIT:" + name + "#" + i, type: "HIT" }, () =>
     battle.damage(k, v, k.prop("atk") * ratio / 100, DamageType.NORMAL, 1, null));
+
+/** Statuses that silence: the shared one and Koroka's Mischief (its +30% damage goes with it). */
+const SILENCE_IDS = new Set(["silence", MISCHIEF_ID]);
 
 /** 1-turn Silence counted on the bearer's turns (lasts through its next turn when it lands in its own turn). */
 async function silence(battle: any, src: Entity, v: Entity, p: number, skill: string): Promise<boolean> {
@@ -298,10 +302,10 @@ function install(battle: any, entities: Entity[]): Installed {
   reg("manifest", MANIFEST_EV, (ctx: any) => spokenManifest(battle, k, String(ctx?.reason ?? "墨灵8层")), "ALL", false);
   // 语罪: immune to Silence.
   reg("silence-immune", EV.STATUS_ADD, (ctx: any) => {
-    if (ctx?.entity?.id !== k.id || ctx?.status !== "silence") return;
+    if (ctx?.entity?.id !== k.id || !SILENCE_IDS.has(String(ctx?.status))) return;
     for (const st of [...k.statuses]) {
-      if (st.def.id !== "silence" || !k.expireStatus(st)) continue;
-      battle.trace.push({ t: "IMMUNE", src: st.sourceId, dst: k.id, status: "silence", name: "沉默", by: "语罪", kind: "SILENCE", consumed: false, ref: "tips_104", skill: "语罪" });
+      if (!SILENCE_IDS.has(st.def.id) || !k.expireStatus(st)) continue;
+      battle.trace.push({ t: "IMMUNE", src: st.sourceId, dst: k.id, status: st.def.id, name: st.def.name, by: "语罪", kind: "SILENCE", consumed: false, ref: "tips_104", skill: "语罪" });
     }
   }, "ALL", true);
   // 言动 L5: 20% base chance to Silence the target.

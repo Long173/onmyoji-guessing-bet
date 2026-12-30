@@ -15,6 +15,7 @@ const { M7_PATCHES } = await import(R + "compile/betting-m7.ts");
 const { bettingKitSkillOf, bettingAiRuleOf } = await import(R + "compile/betting-coverage.ts");
 const { applyContested } = await import(R + "compile/betting-shared.ts");
 const E = await import(R + "compile/betting-kotodama.ts");
+const { MISCHIEF_ID, mischiefDef } = await import(R + "compile/betting-koroka274.ts");
 
 let pass = 0, fail = 0;
 const ok = (n: string, c: boolean, x = "") => { if (c) { pass++; console.log("  PASS " + n + (x ? "  " + x : "")); } else { fail++; console.log("  FAIL " + n + "  " + x); } };
@@ -224,6 +225,10 @@ sec("[7] 语罪: immune to Silence");
   await b.drainEvents();
   ok("Silence removed at once", !has(k, "silence"));
   ok("IMMUNE traced (语罪)", since(b, mk).some((t: any) => t.t === "IMMUNE" && t.dst === k.id && t.by === "语罪"));
+  // Koroka's Mischief silences under its own id.
+  await applyContested(b, foes[0], k, mischiefDef(), 1, 2, [], { skill: "test" });
+  await b.drainEvents();
+  ok("Mischief (Koroka 274) removed at once", !has(k, MISCHIEF_ID));
 }
 
 sec("[8] 真言奥秘 after-cast: 2 flame, allies' normal attacks +30% ATK (2 of her turns)");

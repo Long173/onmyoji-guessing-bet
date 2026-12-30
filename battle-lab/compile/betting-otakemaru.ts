@@ -21,10 +21,11 @@ import { StatusBook } from "../kernel/status.ts";
 import { applyLifesteal } from "../kernel/damage.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, applyContested,
-  stacksOn, setStackedStatus,
+  stacksOn, setStackedStatus, isVictim
 } from "./betting-shared.ts";
 import { inOwnTurn, currentSkillOf } from "./betting-scope.ts";
 import { targetModeOf } from "./skill-compiler.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const OTAKE = Object.freeze({
   commandTurns: 3, commandRes: 1, singleCut: 0.5, marshCap: 4, deathHeal: 0.3, bonesAt: 3,
@@ -103,7 +104,7 @@ function reversal(o: Entity): any {
           const pool = aliveEnemies(battle, self);
           if (!pool.length) return;
           battle.rng.expect("hit_target:" + name + "#" + (h + 1));
-          const v = battle.rng.pick(pool) ?? pool[0];
+          const v = randomHitTarget(battle, self, battle.rng.pick(pool) ?? pool[0]);
           await battle.damage(self, v, self.prop("atk") * (OTAKE.bonesRatio / 100), DamageType.NORMAL, 1, null);
         });
       }
@@ -132,7 +133,7 @@ export function otakeDamageHook(x: any): Hook | null {
   if (x?.id === "355_01") return {
     kind: "OTAKE_BASIC",
     run: async (battle, o, hurt, primary) => {
-      const t = primary?.alive && primary.teamId !== o.teamId ? primary : aliveEnemies(battle, o)[0];
+      const t = primary?.alive && isVictim(o, primary) ? primary : aliveEnemies(battle, o)[0];
       if (!t) return;
       hurt.push(t);
       await battle.withinResolution({ id: "HIT:" + x.name + "#1", type: "HIT" }, () =>

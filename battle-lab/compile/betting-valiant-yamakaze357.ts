@@ -3,7 +3,7 @@
 // Sources: data/kb/shikigami.full.json 357_01..357_03 (+ upgrade lines), tips 3 / 11 / 27 / 3572, KB AI row 357,
 // duiyi.json ("shield for an ally below a HP threshold, the lift goes to the highest HP ratio, skill 3 to the lowest"),
 // vdlonmyoji hero/357.json (the three skills of the owl Gale, 迅风). kamigame.jp 初翎山風 (read 2026-12-24) for what those
-// miss: gauge +40 after 庇羽 / 猎目, -60 for 击空, maximum 100, crit damage scales the unit's own crit damage, and Gale's
+// miss: gauge +40 after 庇羽 / 猎目, -60 for 击空, maximum 100, and Gale's
 // skills count as passive skills.
 // Before this module the passive did nothing (its three bar rows were inert), Gale did not exist, and the KB row
 // "自身 → 3技能" was unresolved, so skill 3 was never cast.
@@ -15,7 +15,8 @@
 //          猎目 · enemy: -35% ATK / SPD / DEF for 2 turns, one bearer per Gale.
 //          击空 · enemy: passives and souls off until it lands after his action, then 240% ATK (still without them).
 //        A control effect ends and he can act => +30% bar, and up to 60 gauge is spent for +1% bar each.
-//        His damage: +0.5% per 1% HP the target lost; +1% of his crit damage per gauge point held before his turn (L3).
+//        His damage: +0.5% per 1% HP the target lost; +1 point of crit damage (user ruling 2026-12-24: flat, not a share of
+//        his own; kamigame says a share) per gauge point held before his turn (L3).
 //        AoE damage taken -50% (L2). An ally takes an enemy crit => +10% bar, once per attack (L4).
 //   357_03 (3 onibi) · 4 x 75% ATK (L5) on the enemy with the lowest HP ratio.
 //   AI · KB: skill 3 whenever affordable, else the basic.
@@ -93,7 +94,7 @@ function gainGauge(battle: any, k: Entity, points: number): void {
 
 // ───────────────────────── Gale's skills ─────────────────────────
 
-const shelterShields = (e: Entity): any[] => ((e.shields ?? []) as any[]).filter(s => s.tag === SHELTER_ID && !s.broken);
+const shelterShields = (e: Entity): any[] => ((e.shields ?? []) as any[]).filter(s => !s.broken && String(s.id).startsWith("sh_" + SHELTER_ID + "_"));
 
 function endShelter(e: Entity): void {
   for (const st of e.statuses.filter(s => s.def.id === SHELTER_ID)) e.expireStatus(st);
@@ -169,7 +170,7 @@ async function strike(battle: any, k: Entity, v: Entity, ratio: number): Promise
   const deal = () => battle.damage(k, v, k.prop("atk") * ratio, DamageType.NORMAL);
   if (!passiveWorks(k)) { await deal(); return; }
   const source = BONUS_TAG + k.id;
-  const crid = k.prop("crid") * focusOf(k) / 100;
+  const crid = focusOf(k) / 100;
   k.addModifier({ prop: "dmgDealtB", value: Math.max(0, 1 - ratioOf(v)) * YAMAKAZE.perLostHp, mode: "FIXED", source });
   k.addModifier({ prop: "crid", value: crid, mode: "FIXED", source });
   try { await deal(); } finally { k.removeModifiersBySource(source); }

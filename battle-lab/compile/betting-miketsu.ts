@@ -28,7 +28,7 @@ import { dealDamage } from "../kernel/damage.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import { targetableFoes,
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, setStackedStatus,
-  stacksOn, noteValue, setNote, applyContested, withEnemiesSuppressed, untargetableInBetting,
+  stacksOn, noteValue, setNote, applyContested, withEnemiesSuppressed, untargetableInBetting, isVictim
 } from "./betting-shared.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 import { inOwnTurn } from "./betting-scope.ts";
@@ -109,7 +109,7 @@ function damageHook(x: any): any {
   return {
     kind: "MIKETSU_BURST",
     run: async (battle: any, m: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== m.teamId ? primary
+      const v = primary?.alive && isVictim(m, primary) ? primary
         : (targetableFoes(battle, m)[0] ?? null);
       if (!v) return;
       hurt.push(v);

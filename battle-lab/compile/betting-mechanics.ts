@@ -13,18 +13,21 @@
 //   金鱼姬 282   · AI "3技能" resolves by skill id suffix (_03 = 金鱼·助阵), never to the passive 282_02.
 //                · 金鱼·助阵 summons the Goldfish (HP 66% at max level, ATK/SPD/effect RES 100%); it is not
 //                  cast while a Goldfish (or any slot-occupying summon) is alive.
-//                · 金鱼·反击 / 鱼之怒: while the Goldfish lives, every 8 non-summon enemy turns it deals 120% ATK
-//                  to all enemies, 25% silence (1 turn), and at max level 50% to push back 30% action bar.
+//                · 金鱼·反击: while the Goldfish lives, every 8 non-summon enemy turns it deals 120% ATK
+//                  to all enemies, 25% silence (1 turn of the bearer).
+//                · 鱼之怒 (the Goldfish's own turn) and its 40% damage sharing: compile/betting-kingyo282.ts.
 //                · 扇舞: with the Goldfish alive, heals it 10% of its max HP and it gains 1 stack of 扇舞
 //                  (+20% ATK per stack, max 5).
 //   饭笥 370     · 储备粮 stacks persist (cap 10, +10% ATK and +5% crit damage per stack).
 //                · +1 stack after every non-summon ally turn (self included) unless she cannot act;
 //                  with 食欲大增 also after non-summon enemy turns. 蓄食待发 grants 2 stacks + 食欲大增.
+//                · Awakened 先机 (vdlonmyoji 3702 awake; not in the local KB): 7 stacks at battle start, once per battle.
 //                · 胃口大开 unlocks at 6 stacks: 150% (L5) to the highest-HP enemy, 8 × 33% to independent
 //                  random enemies, then consumes 4 stacks.
-//                · 10 stacks (user screenshot; not in KB): free immediate cast; if she is controlled,
-//                  5 stacks are spent first to cleanse all control. 180% to the highest-HP enemy, 40% of that
+//                · 10 stacks (vdlonmyoji 3704, scales with 胃口大开; L5): free immediate cast; if she is controlled,
+//                  5 stacks are spent first to cleanse all control. 230% to the highest-HP enemy, 80% of that
 //                  damage as TRUE damage split evenly among the other enemies, 9 × 33% random, consume all.
+//                · AI (KB, duel note): only 蓄食待发; 胃口大开 comes from the 10-stack form.
 //   鲸汐千姬 562 / 云外镜 344 · see compile/betting-senhime.ts and compile/betting-ungaikyo.ts (rules in their headers).
 //   犬神 220 · see compile/betting-inugami.ts; AI of 犬神 / 虫师 306 / 赤影妖刀姬 328 and 虫之护: compile/betting-ai-rules.ts.
 //   迦楼罗 378 / 心狩鬼女红叶 388 / 御怨般若 331 / 入内雀 365 · see compile/betting-garuda.ts, betting-momiji.ts,
@@ -61,6 +64,9 @@ import { SHOKUREI_PATCHES, shokureiRuleSkill, shokureiTarget, shokureiAfterCast,
 import { installIbaraki } from "./betting-ibaraki.ts";
 import { installVampira } from "./betting-vampira.ts";
 import { installTurnTracker } from "./betting-scope.ts";
+import { installDisarm } from "./betting-disarm.ts";
+import { installConfusion } from "./betting-confusion.ts";
+import { installKingyo282 } from "./betting-kingyo282.ts";
 // 迦楼罗 378 / 心狩鬼女红叶 388 / 御怨般若 331 / 入内雀 365 (MAX only): match-5 kits (see each module header).
 import { GARUDA_PATCHES, garudaAfterCast, installGaruda } from "./betting-garuda.ts";
 import { MOMIJI_PATCHES, momijiRuleSkill, momijiGate, momijiAfterCast, leafBladeHook, installMomiji } from "./betting-momiji.ts";
@@ -72,7 +78,7 @@ import { OITSUKI_PATCHES, oitsukiAfterCast, installOitsuki } from "./betting-oit
 import { SHISHIO_PATCHES, shishioRuleSkill, antlerHook, installShishio } from "./betting-shishio.ts";
 import { dreamCost, dreamAfterCast, kannazukiAfterCast, installKannazuki } from "./betting-kannazuki.ts";
 // 封阳君 575 / 铃彦姬 376 / 麓铭大岳丸 355 / 因幡辉夜姬 372 / 蝴蝶精 241 · 黑童子 277 / 入殓师 321 / 蜜桃&芥子 310 (match 6).
-import { FENGYANG_PATCHES, fengyangCost, fengyangDamageHook, fengyangAfterCast, fengyangRuleSkill, fengyangGate, installFengyang } from "./betting-fengyang.ts";
+import { FENGYANG_PATCHES, fengyangCost, fengyangDamageHook, fengyangAfterCast, fengyangRuleSkill, fengyangGate, installFengyang, bearerTurnControl } from "./betting-fengyang.ts";
 import { SUZU_PATCHES, suzuDamageHook, suzuAfterCast, suzuRuleSkill, installSuzu } from "./betting-suzuhiko.ts";
 import { OTAKE_PATCHES, otakeCost, otakeDamageHook, otakeAfterCast, otakeRuleSkill, installOtake } from "./betting-otakemaru.ts";
 import { INABA_PATCHES, inabaCost, inabaDamageHook, inabaAfterCast, inabaRuleSkill, inabaTarget, installInaba } from "./betting-inaba.ts";
@@ -81,9 +87,10 @@ import { KURO_PATCHES, kuroDamageHook, installKuro } from "./betting-kuro.ts";
 import { OKURI_PATCHES, okuriDamageHook, okuriAfterCast, okuriRuleSkill, okuriGate, installOkuri } from "./betting-okuribito.ts";
 // 追月神 295 / 童女 213 (MAX only): match-5 replay review (see each module header).
 import { OITSUKI295_PATCHES, oitsuki295Cost, oitsuki295AfterCast, installOitsuki295 } from "./betting-oitsuki295.ts";
-import { DOUJO_PATCHES, doujoAfterCast } from "./betting-doujo.ts";
+import { DOUJO_PATCHES, doujoAfterCast, installDoujo } from "./betting-doujo.ts";
 // Match 7: 薰 298 / 遥念烟烟罗 572 / 纺愿缘结神 554 / 雪御前 591 / 万年竹 275 / 花鸟卷 279 / 鬼王酒吞童子 341 (see betting-m7.ts).
 import { M7_PATCHES, m7Cost, m7DamageHook, m7AfterCast, m7RuleSkill, m7Gate, m7Target, installM7 } from "./betting-m7.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 /** Effective onibi cost (MAX): 鲸汐千姬 / 犬神 discounts, then 花鸟卷 (繁花坠露 0) and 辉夜姬's illusion rules. */
 export function bettingCostOf(battle: any, self: Entity, sk: any): number {
@@ -284,10 +291,6 @@ export function bettingGate(battle: any, self: Entity, sk: any): string | null {
 /** Rules that take precedence over the KB cast list. */
 export function bettingPreferredSkill(battle: any, self: Entity): { skill: any; rule: string } | null {
   syncSkillTable(self, battle);   // 云外镜: per-entity skill table of the current form (idempotent)
-  const feast = skillById(self, "370_03");
-  if (feast && foodStacks(self) >= 6 && battle.teams[self.teamId].orbs.canPay(bettingCostOf(battle, self, feast))) {
-    return { skill: feast, rule: "储备粮≥6 → 胃口大开" };
-  }
   const costOf = (sk: any) => bettingCostOf(battle, self, sk);
   return kaguyaRuleSkill(battle, self, costOf) ?? hanaRuleSkill(battle, self, costOf) ?? shokureiRuleSkill(battle, self, costOf)
     ?? momijiRuleSkill(battle, self, costOf) ?? hannyaRuleSkill(battle, self, costOf) ?? nyunaiRuleSkill(battle, self, costOf)
@@ -324,7 +327,7 @@ async function hitRandom(battle: any, self: Entity, skillName: string, hitNo: nu
     const pool = aliveEnemies(battle, self);
     if (!pool.length) return;
     battle.rng.expect("hit_target:" + skillName + "#" + hitNo);
-    const victim: Entity = battle.rng.pick(pool);
+    const victim: Entity = randomHitTarget(battle, self, battle.rng.pick(pool));
     if (!hurt.includes(victim)) hurt.push(victim);
     const mul = mulOf ? mulOf(victim) : 1;
     if (mul <= 0) {
@@ -355,7 +358,7 @@ function perHitRandom(x: any): BettingDamage {
 }
 
 /** 10-stack form numbers (user screenshot of the max-level Global text; not present in the KB). */
-export const FEAST_FULL = Object.freeze({ firstRatio: 180, splitTrueRatio: 0.4, randomHits: 9, cleanseCost: 5 });
+export const FEAST_FULL = Object.freeze({ firstRatio: 230, splitTrueRatio: 0.8, randomHits: 9, cleanseCost: 5 });
 const FEAST_COST = 4;
 
 /** Units currently resolving the free 10-stack cast (transient; never outlives one pseudo-turn). */
@@ -433,7 +436,7 @@ function summonGoldfish(battle: any, owner: Entity, x: any): void {
   }
   const spec: any = {
     tipsId: GOLDFISH_TIPS, name: "金鱼", hp: { prop: "hp", ratio: hpPct / 100 }, inheritInitialStats: false,
-    noAction: true, suppressSoul: false, suppressPassive: false, immuneTo: [],
+    noAction: false, suppressSoul: false, suppressPassive: false, immuneTo: [],
     inherit: [{ prop: "atk", ratio: 1 }], spdBonus: 0,
     evidence: "金鱼继承金鱼姬" + hpPct + "%生命值，100%攻击，100%速度，100%效果抵抗",
   };
@@ -491,6 +494,9 @@ async function gainFood(battle: any, e: Entity, n: number, reason: string): Prom
   if (after >= FOOD.cap) await fullFeastNow(battle, e);
 }
 
+/** 蓄食待发 (awakened) 先机: 7 储备粮, once per battle (BATTLE_START is dispatched once per unit). */
+export const FOOD_UPPER_HAND = 7;
+
 async function fullFeastNow(battle: any, e: Entity): Promise<void> {
   const sk = skillById(e, "370_03");
   if (!sk || !e.alive) return;
@@ -520,60 +526,41 @@ async function fullFeastNow(battle: any, e: Entity): Promise<void> {
   }
 }
 
-// ───────────────────────── 金鱼姬: 鱼之怒 ─────────────────────────
+// ───────────────────────── 金鱼姬: 金鱼·反击 ─────────────────────────
 
 const RAGE_EVERY = 8;
 const RAGE_RATIO = 1.2;
 const RAGE_SILENCE_PCT = 25;
 
-async function goldfishRage(battle: any, owner: Entity, g: Entity, pushProb: number | null, pushPct: number): Promise<void> {
+/** `actor` = the enemy whose turn is ending: its statuses tick right after, so its silence gets 1 more turn. */
+async function goldfishRage(battle: any, owner: Entity, g: Entity, actor: Entity): Promise<void> {
   const targets = aliveEnemies(battle, owner);
-  battle.trace.push({ t: "GOLDFISH_RAGE", actor: g.id, owner: owner.id, skill: "鱼之怒", targets: targets.map(v => v.id), every: RAGE_EVERY });
-  const silence = StatusBook.get("silence")!;
-  await battle.withinResolution({ id: "HIT:鱼之怒#1", type: "HIT" }, async () => {
+  battle.trace.push({ t: "GOLDFISH_RAGE", actor: g.id, owner: owner.id, skill: "金鱼·反击", targets: targets.map(v => v.id), every: RAGE_EVERY });
+  const silence = bearerTurnControl("silence");
+  await battle.withinResolution({ id: "HIT:金鱼·反击#1", type: "HIT" }, async () => {
     for (const v of targets) {
       if (!v.alive) continue;
       await battle.damage(g, v, g.prop("atk") * RAGE_RATIO, DamageType.NORMAL, 1, null);
       if (!v.alive) continue;
       // Same probability / effect-resist contest as skills and souls (kernel/resist.ts).
       const contest = rollStatusContest(battle, g, v, silence, RAGE_SILENCE_PCT / 100,
-        "control_prob:silence:鱼之怒:" + v.id, "resist:control_prob:silence:鱼之怒:" + v.id);
+        "control_prob:silence:金鱼·反击:" + v.id, "resist:control_prob:silence:金鱼·反击:" + v.id);
       if (contest.outcome === "MISS") {
-        battle.trace.push({ t: "CONTROL_MISS", src: g.id, dst: v.id, probability: RAGE_SILENCE_PCT, skill: "鱼之怒", status: "silence", name: silence.name });
+        battle.trace.push({ t: "CONTROL_MISS", src: g.id, dst: v.id, probability: RAGE_SILENCE_PCT, skill: "金鱼·反击", status: "silence", name: silence.name });
       } else if (contest.outcome === "RESIST") {
-        await reportResist(battle, g, v, silence, contest, { probability: RAGE_SILENCE_PCT, duration: 1, ref: "CONTROL:silence", skill: "鱼之怒" });
+        await reportResist(battle, g, v, silence, contest, { probability: RAGE_SILENCE_PCT, duration: 1, ref: "CONTROL:silence", skill: "金鱼·反击" });
       } else {
         const imm = findImmuneStatus(v, silence, battle.policies?.immune?.debuffCoversControl ?? true);
         if (imm) {
-          battle.trace.push({ t: "IMMUNE", src: g.id, dst: v.id, status: silence.id, name: silence.name, by: imm.def.id, kind: imm.kind, consumed: imm.consumed, ref: "CONTROL:silence", skill: "鱼之怒" });
+          battle.trace.push({ t: "IMMUNE", src: g.id, dst: v.id, status: silence.id, name: silence.name, by: imm.def.id, kind: imm.kind, consumed: imm.consumed, ref: "CONTROL:silence", skill: "金鱼·反击" });
         } else {
-          // Source = Kingyo: SOURCE_TURN statuses tick on the source's turns and the Goldfish never acts.
-          const a = v.addStatus(silence, owner.id, 1, 1, [], null);
-          battle.trace.push({ t: "STATUS_APPLY", src: g.id, dst: v.id, status: silence.id, name: silence.name, category: silence.category, duration: 1, ref: "CONTROL:silence", known: true, tag: (a as any)?.tag ?? null, skill: "鱼之怒" });
+          const turns = v.id === actor.id ? 2 : 1;
+          const a = v.addStatus(silence, owner.id, 1, turns, [], null);
+          battle.trace.push({ t: "STATUS_APPLY", src: g.id, dst: v.id, status: silence.id, name: silence.name, category: silence.category, duration: turns, ref: "CONTROL:silence", known: true, tag: (a as any)?.tag ?? null, skill: "金鱼·反击" });
         }
       }
-      if (pushProb === null) continue;
-      battle.rng.expect("timeline_prob:鱼之怒:" + v.id);
-      if (!battle.rng.testHit(pushProb)) continue;
-      const posBefore = battle.timeline.get(v.id)?.pos ?? null;
-      const moved = battle.timeline.shift(v.id, -pushPct / 100);
-      if (!moved && battle.timeline.isLocked?.(v.id)) {
-        battle.trace.push({ t: "TIMELINE_LOCKED", id: v.id, direction: "push", percent: -pushPct / 100, skill: "鱼之怒", reason: "锁条（缚足/放逐/石化）" });
-        continue;
-      }
-      battle.trace.push({ t: "TIMELINE_SHIFT", id: v.id, direction: "push", percent: -pushPct / 100, posBefore, posAfter: battle.timeline.get(v.id)?.pos ?? null, applied: moved, skill: "鱼之怒" });
     }
   });
-}
-
-/** 50% / 30% from the max-level line of 金鱼·助阵 ("鱼之怒有50%概率击退30%行动条"). */
-function ragePushOf(owner: Entity): { p: number | null; pct: number } {
-  const x = skillById(owner, "282_03")?.ir;
-  for (const l of (x?.levelScale ?? [])) {
-    const m = String(l.effect ?? "").match(/鱼之怒有(\d+)%概率击退(\d+)%行动条/);
-    if (m) return { p: Number(m[1]) / 100, pct: Number(m[2]) };
-  }
-  return { p: null, pct: 0 };
 }
 
 // ───────────────────────── installation ─────────────────────────
@@ -584,6 +571,8 @@ export function installBettingSubscribers(battle: any, entities: Entity[]): Arra
   out.push(...installSenhime(battle, entities), ...installUngaikyo(battle, entities), ...installInugami(battle, entities),
     ...installYoto(battle, entities), ...installMushishi(battle, entities));
   installTurnTracker(battle);
+  installDisarm(battle);
+  installConfusion(battle);
   out.push(...installKaguya(battle, entities, (actor: Entity, sk: any) => hanaCost(battle, actor, sk, senhimeCostOf(battle, actor, sk))),
     ...installHana(battle, entities), ...installShokurei(battle, entities), ...installIbaraki(battle, entities),
     ...installVampira(battle, entities));
@@ -597,7 +586,7 @@ export function installBettingSubscribers(battle: any, entities: Entity[]): Arra
   out.push(...installFengyang(battle, entities), ...installSuzu(battle, entities), ...installOtake(battle, entities),
     ...installInaba(battle, entities), ...installChocho(battle, entities), ...installKuro(battle, entities), ...installOkuri(battle, entities));
   // Match-5 replay review: 追月神 295.
-  out.push(...installOitsuki295(battle, entities));
+  out.push(...installOitsuki295(battle, entities), ...installDoujo(battle, entities));
   // Match-7 kits (betting-m7.ts).
   out.push(...installM7(battle, entities));
   for (const e of entities) {
@@ -614,11 +603,15 @@ export function installBettingSubscribers(battle: any, entities: Entity[]): Arra
           await gainFood(battle, e, 1, allyTurn ? "ALLY_TURN_END" : "ENEMY_TURN_END");
         },
       });
+      const startId = "betting:370:upper-hand:" + e.id;
+      if (!battle.bus.hasHandler(startId)) battle.bus.register({
+        id: startId, ownerId: e.id, code: EV.BATTLE_START, range: "SELF", priority: 0, passive: true, source: "PASSIVE",
+        fn: async () => { if (e.alive) await gainFood(battle, e, FOOD_UPPER_HAND, "UPPER_HAND"); },
+      });
       out.push({ entityId: e.id, mechanic: "储备粮" });
     }
     if (skillById(e, "282_02") && skillById(e, "282_03")) {
       const id = "betting:282:rage:" + e.id;
-      const push = ragePushOf(e);
       if (!battle.bus.hasHandler(id)) battle.bus.register({
         id, ownerId: e.id, code: "TURN_END", range: "ALL", priority: 0, passive: true, source: "PASSIVE",
         fn: async (ctx: any) => {
@@ -629,10 +622,11 @@ export function installBettingSubscribers(battle: any, entities: Entity[]): Arra
           const n = changeStacks(battle, g, RAGE_COUNTER, 1, "ENEMY_TURN_END", "金鱼·反击", e.id);
           if (n < RAGE_EVERY) return;
           changeStacks(battle, g, RAGE_COUNTER, -n, "RAGE_RELEASED", "金鱼·反击", e.id);
-          await goldfishRage(battle, e, g, push.p, push.pct);
+          await goldfishRage(battle, e, g, actor);
         },
       });
-      out.push({ entityId: e.id, mechanic: "鱼之怒" });
+      installKingyo282(battle, e, () => goldfishOf(battle, e));
+      out.push({ entityId: e.id, mechanic: "金鱼·反击 / 鱼之怒 / 金鱼分担40%" });
     }
   }
   return out;

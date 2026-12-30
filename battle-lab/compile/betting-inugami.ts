@@ -40,6 +40,7 @@ import { GameMath } from "../kernel/gamemath.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, levelNumber, ensureGlobalHandler, untargetableInBetting, STATUS_TICK_TAG,
 } from "./betting-shared.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const INUGAMI = Object.freeze({
   counterRatioL1: 110,      // buff_2202_1: 反击造成攻击110%伤害 (L5 line of 220_02: 135%)
@@ -263,7 +264,7 @@ export function swordDanceHook(x: any): { kind: string; run: (battle: any, self:
           else {
             const fresh = pool.filter(v => !seen.has(v.id));
             battle.rng.expect("hit_target:" + x.name + "#" + (h + 1));
-            victim = battle.rng.pick(fresh.length ? fresh : pool);
+            victim = randomHitTarget(battle, self, battle.rng.pick(fresh.length ? fresh : pool));
           }
           const n = seen.get(victim.id) ?? 0;
           seen.set(victim.id, n + 1);

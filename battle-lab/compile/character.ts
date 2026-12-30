@@ -9,11 +9,13 @@ import { applySkillOverrides } from "./skill-overrides.ts";
 import { applyMaxLevel } from "./max-level.ts";
 // Betting-mode (MAX) shikigami mechanics: 金鱼姬 / 饭笥 / per-hit random targets (see the module header)
 import { bettingMechanicsActive, bettingDamageHook, bettingAfterCast, bettingGate, bettingPreferredSkill, resolveRuleSkill, bettingCostOf, aiRuleTarget } from "./betting-mechanics.ts";
-import { noteKbBaseAtk } from "./betting-shared.ts";
+import { noteKbBaseAtk, aimBasic } from "./betting-shared.ts";
 import { recordCast } from "./cast-record.ts";
+import { isBasicForbidden } from "./betting-disarm.ts";
 import { compileBuff, toStatusDef } from "./buff-compiler.ts";
 import { compileAI } from "./ai-compiler.ts";
 import type { AIProfileIR, AICtx } from "./ai-compiler.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 import { StatusBook, findImmuneStatus, controlDefByTipName } from "../kernel/status.ts";
 import { rollStatusContest, reportResist } from "../kernel/resist.ts";
 // ★★★ 第 194 轮：「随机增益 / 随机减益」池子（见 kernel/random-pool.ts）
@@ -28,6 +30,11 @@ import { GameMath } from "../kernel/gamemath.ts";
 import { createField, entityInField, fieldRemaining } from "../kernel/field.ts";
 // ★ 第 141 轮：叠层场地（花海）的主动得层 —— 只在机制在场时给（见下面的注释）
 import { grantLayers, layerFieldActive, layerHpRatio } from "../kernel/layer-field.ts";
+
+/** Stats that are already percentages: "+20% effect RES" adds 0.2 (MAX mode); multiplying the base left a unit with 0 RES at 0. */
+const PERCENT_STATS = new Set(["cri", "crid", "efh", "efr", "dmgDealtB", "dmgTakenD", "healDown"]);
+const modeOfRate = (ef: { prop: string; mode: "FIXED" | "ADD_RATE" }): "FIXED" | "ADD_RATE" =>
+  bettingMechanicsActive() && PERCENT_STATS.has(ef.prop) ? "FIXED" : ef.mode;
 
 /**
  * ★★★ 第 176 轮：**从事件载荷里取「伤害来源」**（逐句承受者归属的执行侧入口）。
@@ -237,6 +244,11 @@ export function buildCharacter(
      *   逐句承受者归属也就无从谈起。主动施放路径不传 ⇒ `ctx === undefined` ⇒ 走 fail-closed 分支。
      */
     execute: async (battle: any, self: Entity, target: Entity, ctx?: any, opts?: { statusOnly?: string[]; onlyStatusSlots?: number[]; onlyEffectSlots?: EffectSlotFilter; onlyPoolSlots?: number[]; onlyControlSlots?: number[]; free?: boolean }) => {
+      // Betting mode: a disarmed unit has no basic attack (assists, follow-ups, onibi-short fallback).
+      if (!ctx && !opts?.statusOnly && isBasicForbidden(self, idx)) {
+        battle.trace.push({ t: "ACTION_PREVENTED", actor: self.id, by: ["disarm"], skill: x.name });
+        return;
+      }
       self.usedSkills.add(x.name);
       /**
        * ★★★ 第 177 轮：**statusOnly 模式**（只施加指定的那几个状态引用，别的效果一概不做）。
@@ -279,6 +291,7 @@ export function buildCharacter(
       const hurt: Entity[] = bettingDmg ? []
         : x.damage.length === 0 && isAllyScoped(mode) ? []
         : mode === "ENEMY_ALL" ? uniq([primary, ...enemyPool])
+        : mode === "ENEMY_RANDOM" && x.damage.length > 0 && !statusOnly ? [randomHitTarget(battle, self, battle.rng.pick(enemyPool) ?? primary)]
         : mode === "ENEMY_RANDOM" ? [battle.rng.pick(enemyPool) ?? primary]
         : isAllyScoped(mode) ? [enemyPool[0] ?? primary]
         : [primary];
@@ -789,7 +802,7 @@ export function buildCharacter(
           // ★★★ 第 78 轮：层数上限。「上限4层」此前**完全没有被执行**（addStatus 只做加法）。
           const cap = capOf(x, "status:" + si);
           const applied = victim.addStatus(def, self.id, stacks, duration,
-            cb.effects.map((ef: any) => ({ prop: ef.prop, value: ef.value, mode: ef.mode })), cap);
+            cb.effects.map((ef: any) => ({ prop: ef.prop, value: ef.value, mode: modeOfRate(ef) })), cap);
           // ★ G1：Buff/Debuff 的施加必须有事件，否则 Theater 无法展示生命周期（a1-4 §17）
           battle.trace.push({
             t: "STATUS_APPLY", src: self.id, dst: victim.id, status: def.id, name: def.name,
@@ -921,6 +934,14 @@ export function buildCharacter(
 
   // AI：在 TURN_START 时按规则改写本次要用的技能
   e.skills.forEach((sk: any) => { sk.aiProfile = ai; });
+  // A basic attack can be aimed at an ally (Confusion): the kits' damage loops must then accept that ally.
+  for (const sk of e.skills as any[]) {
+    if (Number(sk.cost) !== 0) continue;
+    const isForAllies = isAllyScoped(targetModeOf(sk.ir));   // aims at allies anyway: only Confusion makes them victims
+    const run = sk.execute;
+    sk.execute = (battle: any, self: Entity, target: Entity, ...rest: any[]) =>
+      isForAllies && !self.hasStatus("confuse") ? run(battle, self, target, ...rest) : aimBasic(self, target, () => run(battle, self, target, ...rest));
+  }
   return { entity: e, ir, ai, meta: s, issues };
 }
 

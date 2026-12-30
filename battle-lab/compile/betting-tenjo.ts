@@ -14,8 +14,10 @@
 //   AI (KB) · at least 2 allies alive → 再会之音, otherwise 扔石头.
 // Readings (unverified): "持续1回合" of the marks = until the end of her NEXT own turn (a cast refreshes them to 3); the
 // awake aura is not sealed by 压制 (it belongs to her special, not to the passive); the auras end when she dies.
-// Not modelled: the fandom evolution line "+75% RES to Tenjo while the house is awake" (absent from the KB and the Global
-// en-text); tips_11 duplicate-unit exclusivity (one Tenjo per team in every betting lineup).
+//   Awakened (vdlonmyoji 3233 awake; absent from the KB) · while she holds 欢愉标记 she is immune to control effects; while
+//       the house is awake she has +75% effect RES (on top of 遮雨).
+// Contradiction kept as is: the awakened text says "友方全体" for the damage aura, the KB "非召唤物的友方全体".
+// Not modelled: tips_11 duplicate-unit exclusivity (one Tenjo per team in every betting lineup).
 import type { Entity } from "../kernel/entity.ts";
 import { EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
@@ -25,7 +27,7 @@ import {
   stacksOn, setStackedStatus, controlsOn, passiveSuppressed, gainOrbs, shiftBar,
 } from "./betting-shared.ts";
 
-export const TENJO = Object.freeze({ res: 0.25, resSelf: 0.5, heal: 0.05, awakeDmg: 0.2, marks: 3, bar: 0.25 });
+export const TENJO = Object.freeze({ res: 0.25, resSelf: 0.5, heal: 0.05, awakeDmg: 0.2, awakeRes: 0.75, marks: 3, bar: 0.25 });
 export const SHELTER_ID = "3232_shelter";
 export const AWAKE_ID = "3233_awake";
 export const JOY_ID = "3233_1";
@@ -34,9 +36,10 @@ const N_TURN = "tenjo323:turn=", N_CAST = "tenjo323:cast=";
 const shelterDef = () => markDef({ id: SHELTER_ID, name: "遮雨", category: StatusCategory.BUFF_MARK, durationPolicy: "GLOBAL",
   desc: "遮雨：非召唤物的友方提升25%效果抵抗，天井下自身提升50%。" }, StatusBook);
 const awakeDef = () => markDef({ id: AWAKE_ID, name: "妖怪屋·清醒", category: StatusCategory.BUFF_MARK, durationPolicy: "GLOBAL",
-  desc: "妖怪屋·清醒：非召唤物的友方造成的伤害提升20%。" }, StatusBook);
+  desc: "妖怪屋·清醒：非召唤物的友方造成的伤害提升20%，天井下自身提升75%效果抵抗。" }, StatusBook);
 const joyDef = () => markDef({ id: JOY_ID, name: "欢愉标记", category: StatusCategory.BUFF_MARK, durationPolicy: "GLOBAL",
-  desc: "【增益、印记】其他友方回合结束时，消耗1层并获得1点鬼火，并使其增加25%行动条。" }, StatusBook);
+  immuneTo: ["CONTROL"],
+  desc: "【增益、印记】免疫控制效果；其他友方回合结束时，消耗1层并获得1点鬼火，并使其增加25%行动条。" }, StatusBook);
 
 export const isTenjo323 = (e: Entity): boolean => !isSummonUnit(e) && !!skillById(e, "323_02") && !!skillById(e, "323_03");
 export const joyMarks = (t: Entity): number => stacksOn(t, JOY_ID, t.id);
@@ -70,7 +73,8 @@ export function refreshTenjo(battle: any, t: Entity): void {
   for (const a of team) {
     const eligible = a.alive && !isSummonUnit(a);
     setAura(a, shelterDef(), t, eligible && shelterOn, [{ prop: "efr", value: a.id === t.id ? TENJO.resSelf : TENJO.res, mode: "FIXED" }]);
-    setAura(a, awakeDef(), t, eligible && awake, [{ prop: "dmgDealtB", value: TENJO.awakeDmg, mode: "FIXED" }]);
+    setAura(a, awakeDef(), t, eligible && awake, [{ prop: "dmgDealtB", value: TENJO.awakeDmg, mode: "FIXED" },
+      ...(a.id === t.id ? [{ prop: "efr", value: TENJO.awakeRes, mode: "FIXED" as const }] : [])]);
   }
 }
 
@@ -132,7 +136,7 @@ function install(battle: any, entities: Entity[]): Installed {
       if (!a || a.teamId !== t.teamId || isSummonUnit(a) || !a.alive || !t.alive) return;
       await battle.heal(t, a, a.maxHp * TENJO.heal, { crit: false });
     }, "ALL");
-    out.push({ entityId: t.id, mechanic: "遮雨 (+25% / +50% effect RES, 5% heal at ally turn start) · 再会之音 (awake house +20% damage, 3 欢愉标记: onibi + 25% bar) · KB AI" });
+    out.push({ entityId: t.id, mechanic: "遮雨 (+25% / +50% effect RES, 5% heal at ally turn start) · 再会之音 (awake house +20% damage, +75% own effect RES, 3 欢愉标记: onibi + 25% bar) · KB AI" });
   }
   return out;
 }

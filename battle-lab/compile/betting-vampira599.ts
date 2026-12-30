@@ -28,7 +28,7 @@ import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, setStackedStatus, stacksOn, clearControls,
-  withEnemiesSuppressed, entityById,
+  withEnemiesSuppressed, entityById, isVictim
 } from "./betting-shared.ts";
 
 export const VAMP599 = Object.freeze({
@@ -200,7 +200,7 @@ export function vamp599DamageHook(x: any): { kind: string; run: (battle: any, se
   return {
     kind: x.id === "599_01" ? "BAT_STRIKE" : "MOON_DYED",
     run: async (battle, s, hurt, primary) => {
-      const t = primary && primary.alive && primary.teamId !== s.teamId ? primary : enemies(battle, s)[0];
+      const t = primary && primary.alive && isVictim(s, primary) ? primary : enemies(battle, s)[0];
       if (!t) return;
       const st = vampState(battle, s);
       st.busy = true;

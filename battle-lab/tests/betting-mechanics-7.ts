@@ -121,7 +121,7 @@ sec("[3] 铃彦姬: AI by HP, 五山火祭 loop, 神火, 铃焰灼心, 心火永
   s.hp = s.maxHp * 0.2;
   const others = b.teams[1].members.filter((m: any) => m.id !== s.id);
   others[0].hp = 1; await b.damage(foes[0], others[0], 999999, DamageType.TRUE, 1, null);
-  ok("another unit falls ⇒ she recovers 50% and stays in 心火永明", s.alive && s.hasStatus(UNDYING_ID) && near(s.hp / s.maxHp, 0.7, 1e-6), String(s.hp / s.maxHp));
+  ok("another ally falls ⇒ she recovers 50% and stays in 心火永明", s.alive && s.hasStatus(UNDYING_ID) && near(s.hp / s.maxHp, 0.7, 1e-6), String(s.hp / s.maxHp));
   others[1].hp = 1; await b.damage(foes[0], others[1], 999999, DamageType.TRUE, 1, null);
   ok("last ally falls ⇒ she falls too", !s.alive && s.dead);
 }

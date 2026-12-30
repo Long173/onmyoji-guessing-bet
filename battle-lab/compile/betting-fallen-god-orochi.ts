@@ -60,6 +60,7 @@ import {
   ensureGlobalHandler, registerOwnerHandler, entityById,
 } from "./betting-shared.ts";
 import { isAoeHit, installTurnTracker } from "./betting-scope.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const OROCHI = Object.freeze({
   serpentHp: 3.8,            // 383_02 L2
@@ -213,7 +214,7 @@ function damageHook(x: any): any {
           const pool = foesOf(battle, u);
           if (!pool.length) break;
           battle.rng.expect("orochi383_final");
-          const v: Entity = pool.length === 1 ? pool[0] : battle.rng.pick(pool);
+          const v: Entity = randomHitTarget(battle, u, pool.length === 1 ? pool[0] : battle.rng.pick(pool));
           if (!hurt.includes(v)) hurt.push(v);
           await battle.withinResolution({ id: "HIT:" + FINAL + "#r" + i, type: "HIT" },
             () => battle.damage(u, v, u.prop("atk") * (OROCHI.finalHitRatio / 100), DamageType.NORMAL, 1, null));

@@ -92,12 +92,12 @@ sec("[2] Soul Web: damage cut, control immunity, losses, strike");
   setOrbs(b, k, 8);
   await act(b, k, "396_02", foes[1]);
   const cut3 = await hit();
-  ok("3 stacks: -90% damage taken", near(cut3 / plain, 0.1), String(cut3 / plain));
+  ok("3 stacks: x 0.7 each (about -66% damage taken)", near(cut3 / plain, 0.343), String(cut3 / plain));
 
   const m1 = b.trace.length;
   const landed = await applyContested(b, foes[0], k, StatusBook.get("stun"), null, 1, [], { skill: "test" });
   ok("control blocked, 1 stack consumed", !landed && !k.hasStatus("stun") && M.webStacks(k) === 2);
-  ok("2 stacks: -60%", near(await hit() / plain, 0.4));
+  ok("2 stacks: x 0.7 each (-51%)", near(await hit() / plain, 0.49));
   await b.runPseudoTurn(foes[0], "PSEUDO_TURN", { skill: basicOf(foes[0]), target: b.teams[0].members[1] });
   ok("1 stack lost: no strike yet", dmgs(since(b, m1), k).length === 0);
 

@@ -44,7 +44,7 @@ import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, shiftBar, applyContested, ensureGlobalHandler, registerOwnerHandler,
-  setStackedStatus, stacksOn, noteValue, setNote, passiveSuppressed, untargetableInBetting, atkForTargeting, PERSIST,
+  setStackedStatus, stacksOn, noteValue, setNote, passiveSuppressed, untargetableInBetting, atkForTargeting, PERSIST, isVictim
 } from "./betting-shared.ts";
 
 export const FROSTY = Object.freeze({
@@ -217,7 +217,7 @@ function damageHook(x: any): Hook | null {
   return { kind: "FROSTY_ETERNAL_WINTER", run: async (battle, k, hurt, primary) => {
     if (!isFrostyYuki(k)) return;
     const foes = (battle.enemiesOf(k.teamId) as Entity[]).filter(v => v.alive && !untargetableInBetting(v));
-    const v = primary && primary.alive && primary.teamId !== k.teamId ? primary : foes[0];
+    const v = primary && primary.alive && isVictim(k, primary) ? primary : foes[0];
     if (v) {
       if (!hurt.includes(v)) hurt.push(v);
       await battle.withinResolution({ id: "HIT:" + (x.name ?? "永冬") + "#1", type: "HIT" }, async () => {

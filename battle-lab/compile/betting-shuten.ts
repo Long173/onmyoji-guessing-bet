@@ -21,7 +21,7 @@ import { StatusBook } from "../kernel/status.ts";
 import { dealDamage } from "../kernel/damage.ts";
 import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
-import { bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, clearControls } from "./betting-shared.ts";
+import { bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, clearControls, isVictim } from "./betting-shared.ts";
 
 export const SHUTEN = Object.freeze({
   basicRatio: 125, cometRatio: 245, splashTrue: 0.4,
@@ -68,7 +68,7 @@ function burnerHook(x: any): Hook | null {
   return {
     kind: "HEAVEN_BURNER",
     run: async (battle, s, hurt, primary) => {
-      const target = primary?.alive && primary.teamId !== s.teamId ? primary : aliveEnemies(battle, s)[0];
+      const target = primary?.alive && isVictim(s, primary) ? primary : aliveEnemies(battle, s)[0];
       if (!target) return;
       hurt.push(target);
       if (!inStance(s)) {

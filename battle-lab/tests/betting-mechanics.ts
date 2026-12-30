@@ -70,7 +70,7 @@ sec("[1] 金鱼姬 282: 金鱼·助阵 when onibi suffice and no Goldfish exists
   ok("the AI decision records the gate", JSON.stringify(last?.rules ?? []).includes("SUMMON_PRESENT"));
 }
 {
-  // Full battles: the passive is never cast; the Goldfish's 鱼之怒 fires.
+  // Full battles: the passive is never cast; the Goldfish's 金鱼·反击 fires.
   let passiveCasts = 0, summonCasts = 0, rages = 0;
   for (let seed = 1; seed <= 6; seed++) {
     const { b } = await match([unit(282, 26000, { spd: 200, atk: 2000 }), unit(201, 60000), unit(201, 60000)], seed);
@@ -82,7 +82,7 @@ sec("[1] 金鱼姬 282: 金鱼·助阵 when onibi suffice and no Goldfish exists
   }
   ok("full battles: 金鱼·反击 is never cast as an active skill", passiveCasts === 0, String(passiveCasts));
   ok("full battles: 金鱼·助阵 is cast", summonCasts > 0, String(summonCasts));
-  ok("full battles: 鱼之怒 fires after 8 enemy turns", rages > 0, String(rages));
+  ok("full battles: 金鱼·反击 fires after 8 enemy turns", rages > 0, String(rages));
 }
 
 sec("[2] 饭笥 370: 储备粮 gain, 胃口大开 at >= 6 stacks, 10-stack form");
@@ -114,10 +114,11 @@ sec("[2] 饭笥 370: 储备粮 gain, 胃口大开 at >= 6 stacks, 10-stack form"
   const atk7 = m.prop("atk");
   ok("储备粮 adds +10% ATK per stack", Math.abs(atk7 - 3000 * 1.7) < 1e-6, String(atk7));
   const p7 = selectSkillByAI(b, m, enemies());
-  ok("7 stacks + 3 onibi: AI picks 胃口大开 (370_03)", p7?.ir?.id === "370_03", String(p7?.ir?.id));
+  ok("7 stacks + 3 onibi: AI still picks 蓄食待发 (KB AI, duel note)", p7?.ir?.id === "370_02", String(p7?.ir?.id));
+  const appetite = m.skills.find((x: any) => x.ir?.id === "370_03");
   const top = enemies().reduce((a: any, x: any) => (x.hp > a.hp ? x : a));
   const mark = b.trace.length;
-  await p7.execute(b, m, enemies()[0]);
+  await appetite.execute(b, m, enemies()[0]);
   const tr = sinceMark(b, mark);
   const d = dmgFrom(tr, m.id);
   ok("first hit lands on the highest-HP enemy", d[0]?.dst === top.id, d[0]?.dst + " vs " + top.id);
@@ -144,13 +145,13 @@ sec("[2] 饭笥 370: 储备粮 gain, 胃口大开 at >= 6 stacks, 10-stack form"
   const d = dmgFrom(tr, m.id);
   const first = d[0];
   const atk10 = 3000 * 2;   // 10 stacks × 10% ATK at the moment of the hit
-  ok("full form: first hit on the highest-HP enemy at 180%", first?.dst === top.id && Math.abs(Number(first?.breakdown?.base) - atk10 * FEAST_FULL.firstRatio / 100) < 1e-6,
+  ok("full form: first hit on the highest-HP enemy at 230%", first?.dst === top.id && Math.abs(Number(first?.breakdown?.base) - atk10 * FEAST_FULL.firstRatio / 100) < 1e-6,
     first?.dst + " base=" + first?.breakdown?.base);
   const trues = d.filter((x: any) => x.type === DamageType.TRUE);
   const others = enemies().filter((e: any) => e.id !== top.id).length;
   const split = trues.reduce((s: number, x: any) => s + Number(x.breakdown?.base ?? 0), 0);
-  ok("40% of the first hit is split as TRUE damage among the other enemies", trues.length === others && Math.abs(split - 0.4 * first.final) < 1,   // trace `final` is display-rounded
-    trues.length + " parts, " + split.toFixed(1) + " vs " + (0.4 * first.final).toFixed(1));
+  ok("80% of the first hit is split as TRUE damage among the other enemies", trues.length === others && Math.abs(split - FEAST_FULL.splitTrueRatio * first.final) < 1,   // trace `final` is display-rounded
+    trues.length + " parts, " + split.toFixed(1) + " vs " + (FEAST_FULL.splitTrueRatio * first.final).toFixed(1));
   ok("then 9 random hits of 33%", d.filter((x: any) => x.type === DamageType.NORMAL).length === 10, String(d.length));
   ok("consumes all stacks", foodStacks(m) === 0, String(foodStacks(m)));
 }

@@ -19,7 +19,7 @@ import type { Entity } from "../kernel/entity.ts";
 import { DamageType, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import type { BettingKit, Hook } from "./betting-m7.ts";
-import { bettingActive, isSummonUnit, skillById, markDef, shiftBar, applyContested } from "./betting-shared.ts";
+import { bettingActive, isSummonUnit, skillById, markDef, shiftBar, applyContested, isVictim } from "./betting-shared.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 
 export const YAMAUSAGI = Object.freeze({ bar: 0.3, atk: 0.2, atkLow: 0.4, turns: 2, morphP: 0.1, morphTurns: 2, ultRatio: 285 });
@@ -55,7 +55,7 @@ function ringToss(x: any): Hook | null {
   return {
     kind: "LUCKY_RING_TOSS",
     run: async (battle, y, hurt, primary) => {
-      const t = primary && primary.alive && primary.teamId !== y.teamId ? primary : null;
+      const t = primary && primary.alive && isVictim(y, primary) ? primary : null;
       if (!t) return;
       const ratio = Number(x.damage?.[0]?.ratioMax ?? x.damage?.[0]?.ratio ?? YAMAUSAGI.ultRatio) / 100;
       if (!hurt.includes(t)) hurt.push(t);

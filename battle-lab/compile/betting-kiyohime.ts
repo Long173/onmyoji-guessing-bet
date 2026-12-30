@@ -33,8 +33,9 @@ import { dealDamage } from "../kernel/damage.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, ensureGlobalHandler, applyContested, setStackedStatus,
-  entityById, passiveSuppressed, untargetableInBetting, STATUS_TICK_TAG,
+  entityById, passiveSuppressed, untargetableInBetting, STATUS_TICK_TAG, isVictim
 } from "./betting-shared.ts";
+import { registerPierce, setCountedDef } from "./betting-pierce.ts";
 import { inOwnTurn, installTurnTracker } from "./betting-scope.ts";
 
 export const KIYOHIME = Object.freeze({
@@ -44,7 +45,6 @@ export const KIYOHIME = Object.freeze({
 });
 export const POISON_ID = "bet:260_poison", VENOM_ID = "bet:260_venom";
 export const BURN_BASIC_ID = "bet:2603_1:basic", BURN_FLAME_ID = "bet:2603_1:flame";
-const DEF_CONSTANT = 300;
 const VENOM_STACKS = KIYOHIME.venomCap / KIYOHIME.venomDef;
 
 const poisonDef = () => markDef({ id: POISON_ID, name: "中毒", category: StatusCategory.DEBUFF_STATE, durationPolicy: "TARGET_TURN",
@@ -99,7 +99,7 @@ function serpentStrike(x: any): Hook {
   return {
     kind: "KIYO260_SERPENT_STRIKE",
     run: async (battle, k, hurt, primary) => {
-      const v = primary?.alive && primary.teamId !== k.teamId ? primary : foesOf(battle, k)[0];
+      const v = primary?.alive && isVictim(k, primary) ? primary : foesOf(battle, k)[0];
       if (!v) return;
       if (!hurt.includes(v)) hurt.push(v);
       await hitOnce(battle, k, v, ratioOf(x.damage?.[0], KIYOHIME.basicRatio), name, 1);
@@ -155,9 +155,7 @@ function onPoisonedIndirect(ctx: any): void {
   const n = poisonsOn(dst);
   const old = Number(res.defenseMultiplier);
   if (!(n > 0) || !(old > 0)) return;
-  const next = DEF_CONSTANT / (DEF_CONSTANT + Math.max(0, dst.prop("def") - KIYOHIME.poisonDefPerLevel * KIYOHIME.poisonLevel * n));
-  res.final *= next / old;
-  res.defenseMultiplier = next;
+  setCountedDef(ctx, dst.prop("def") - KIYOHIME.poisonDefPerLevel * KIYOHIME.poisonLevel * n);
 }
 
 const realTurn = (ctx: any): boolean => ctx?.type === "NORMAL" || ctx?.type === "NEW_TURN";
@@ -168,7 +166,7 @@ function install(battle: any, entities: Entity[]): Installed {
   const units = entities.filter(isKiyohime);
   if (!units.length) return out;
   installTurnTracker(battle);
-  ensureGlobalHandler(battle, "betting:260:poison-def", EV.BEFORE_DAMAGE, (ctx: any) => onPoisonedIndirect(ctx));
+  registerPierce(battle, "betting:260:poison-def", (ctx: any) => onPoisonedIndirect(ctx));
   // Burn: end of each of the bearer's own turns (outlives Kiyohime: the status keeps its source).
   ensureGlobalHandler(battle, "betting:260:burn", EV.TURN_END, async (ctx: any) => {
     const v: Entity | undefined = ctx?.actor;

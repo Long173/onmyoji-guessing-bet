@@ -76,7 +76,7 @@ sec("[1] Damage bonuses");
   const c = await match(RED({ cri: 100, crid: 200 }), BLUE());
   setGauge(c.k, 60);
   h = hits(await act(c.b, c.k, "357_01", c.foes[0]), c.k, c.foes[0]);
-  ok("crit damage x (1 + 60%), gauge read before Gale's +40", near(h[0], 3000 * 0.5 * 300 / (300 + 400 * 0.65) * 3.2, 3), h.join());
+  ok("crit damage +60 points, gauge read before Gale's +40", near(h[0], 3000 * 0.5 * 300 / (300 + 400 * 0.65) * 2.6, 3), h.join());
 }
 
 sec("[2] Hunter's Eye and the gauge");
@@ -113,6 +113,8 @@ sec("[3] Feather Shelter");
   ok("no Hunter's Eye that turn, gauge +40", !foes.some(f => has(f, Y.EYE_ID)) && Y.gaugeOf(k) === 60);
   let tr = await act(b, foes[0], "203_01", a, "PSEUDO_TURN");
   ok("enemy with 100% crit does not crit", tr.filter(t => t.t === "DAMAGE" && t.dst === a.id).every(t => !t.crit) && tr.some(t => t.t === "DAMAGE" && t.dst === a.id));
+  await b.damage(foes[0], a, 100, "NORMAL");
+  ok("hit absorbed, shield still up: crit RES stays", shield().length === 1 && !!has(a, Y.SHELTER_ID) && near(a.prop("critRes"), 1));
   await b.damage(foes[0], a, 6000, "NORMAL");
   ok("shield broken => crit RES gone", shield().length === 0 && !has(a, Y.SHELTER_ID) && near(a.prop("critRes"), 0));
   a.hp = a.maxHp * 0.1;

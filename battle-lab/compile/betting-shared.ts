@@ -21,6 +21,19 @@ export const bettingActive = (): boolean => skillLevelMode() === "MAX";
  */
 export const untargetableInBetting = (e: any): boolean => bettingActive() && e?.caps?.canBeTargeted === false;
 
+/** Attacker -> the ally its running basic attack is aimed at (Confusion, or the counter of a Target of All bearer). */
+const ALLY_VICTIM = new WeakMap<Entity, Entity>();
+/** Whether `self` may hit `v`: an enemy, or the ally its basic attack is aimed at. */
+export const isVictim = (self: Entity, v: Entity): boolean => v.teamId !== self.teamId || ALLY_VICTIM.get(self) === v;
+/** Runs a basic attack aimed at `v`; an ally `v` counts as its victim meanwhile. */
+export async function aimBasic<T>(self: Entity, v: Entity | null | undefined, run: () => Promise<T>): Promise<T> {
+  if (!bettingActive() || !v || v === self || v.teamId !== self.teamId) return run();
+  const before = ALLY_VICTIM.get(self);
+  ALLY_VICTIM.set(self, v);
+  try { return await run(); }
+  finally { if (before) ALLY_VICTIM.set(self, before); else ALLY_VICTIM.delete(self); }
+}
+
 /** Statuses that live until removed by their own rule (no turn count). */
 export const PERSIST = 99999;
 /** skillTag prefix of status damage ticks (毒羽, 符咒·破 …): not an attack, so attack reactions (Inugami's guard counter) skip it. */

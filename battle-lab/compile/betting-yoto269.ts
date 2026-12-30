@@ -37,7 +37,7 @@ import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, noteValue, setNote,
-  setStackedStatus, stacksOn, passiveSuppressed, untargetableInBetting, PERSIST,
+  setStackedStatus, stacksOn, passiveSuppressed, untargetableInBetting, PERSIST, isVictim
 } from "./betting-shared.ts";
 
 export const YOTO269 = Object.freeze({
@@ -147,7 +147,7 @@ function slaughter(x: any): Hook {
       const name = bloom ? FLOWERS : (x.name ?? "杀戮");
       const ratio = bloom ? YOTO269.flowerRatio * (free ? YOTO269.freeFactor : 1)
         : Number(x.damage?.[0]?.ratioMax ?? YOTO269.slashRatio);
-      let v: Entity | null = primary?.alive && primary.teamId !== y.teamId ? primary : lowestHp(battle, y, null);
+      let v: Entity | null = primary?.alive && isVictim(y, primary) ? primary : lowestHp(battle, y, null);
       if (!v) return;
       if (bloom) {
         battle.trace.push({ t: "SKILL_SWAP", actor: y.id, from: x.name ?? "杀戮", to: FLOWERS, reason: "妖华", free, ratio });

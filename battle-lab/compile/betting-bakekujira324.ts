@@ -33,7 +33,7 @@ import { dealDamage } from "../kernel/damage.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, setStackedStatus, stacksOn,
-  targetableFoes, shiftBar, entityById, atkForTargeting, STATUS_TICK_TAG,
+  targetableFoes, shiftBar, entityById, atkForTargeting, STATUS_TICK_TAG, isVictim
 } from "./betting-shared.ts";
 
 export const BAKEKUJIRA = Object.freeze({
@@ -164,7 +164,7 @@ function damageHook(x: any): Hook | null {
   return {
     kind: "BAKEKUJIRA324_WATER",
     run: async (battle, k, hurt, primary) => {
-      const v = primary?.alive && primary.teamId !== k.teamId ? primary : targetableFoes(battle, k)[0];
+      const v = primary?.alive && isVictim(k, primary) ? primary : targetableFoes(battle, k)[0];
       if (!v) return;
       if (!hurt.includes(v)) hurt.push(v);
       const ratio = Number(x.damage?.[0]?.ratioMax ?? BAKEKUJIRA.basicRatio) / 100;

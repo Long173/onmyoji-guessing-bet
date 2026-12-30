@@ -7,8 +7,14 @@
 //   夜之邀约 (373_02)    · passive: 15% lifesteal on all his damage; +1 共舞 (3731_1, cap 7) per bat sent
 //                         (赤子 1 bat, 七夜秘仪 3 bats; 赤子 L5: 50% one more stack). Each stack gained raises his
 //                         action bar 10% (buff text "每层增加自身10%行动条"). At 7 stacks, if not 无法动作: consume
-//                         all, 3 hits of 77% ATK true damage on the lowest-HP enemy. (Evolved form: Nightfall on an
-//                         enemy summon instead — not modeled, no summon in the betting lineups.)
+//                         all, 3 hits of 77% ATK true damage on the lowest-HP enemy. Awakened
+//                         (vdlonmyoji 3732 awake): with an enemy summon in the summon slot, the stacks put it in
+//                         夜幕 for 2 turns instead (no strike). Glossary 3732: treated as off the field, cannot act,
+//                         bar locked, loses its skills, gains no marks / statuses. Here: untargetable, SPD 0, action
+//                         and bar locked, its own (passive) handlers sealed, debuffs blocked.
+//                         Readings: the 2 turns are Yato's own turns (the current one not counted); 夜幕 lifts when he
+//                         is defeated; a summon already in 夜幕 counts as absent (⇒ the strike). Not modelled: buffs
+//                         are not blocked, and effects run by the summoner's own kit go on.
 //   七夜秘仪 (373_03)    · 3 bats on the target (270% total at L2, IR override: 3 × 90%), then 夜之楔 (3733_1) on it:
 //                         唯一效果 (moved if re-applied), 1 turn, never on summons / onmyoji. No chance is written
 //                         ⇒ it lands unless the target is immune.
@@ -40,24 +46,27 @@ import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import { dealDamage, applyLifesteal } from "../kernel/damage.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, stacksOn,
-  setStackedStatus, shiftBar, drainOrbs, applyContested, scaleMaxHp, hasLevelLine, levelNumber,
+  setStackedStatus, shiftBar, drainOrbs, applyContested, scaleMaxHp, hasLevelLine, levelNumber, foeUnits,
 } from "./betting-shared.ts";
-import { currentHit } from "./betting-scope.ts";
+import { currentHit, inOwnTurn, installTurnTracker } from "./betting-scope.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const YATO = Object.freeze({
   shelterCut: 0.49, shelterRes: 0.7, pactCut: 0.07, pactRes: 0.1, pactRatio: 1.0,
-  lifesteal: 0.15, waltzCap: 7, waltzBar: 0.1, inviteHits: 3, inviteRatio: 0.77,
+  lifesteal: 0.15, waltzCap: 7, waltzBar: 0.1, inviteHits: 3, inviteRatio: 0.77, nightTurns: 2,
   resetHits: 3, resetHitsL3: 7, resetPushL4: 0.2, resetRatio: 0.77,
   s1ExtraWaltz: 0.5, s3Bats: 3, s1Bats: 1,
 });
 
 export const WALTZ_ID = "3731_1";
 export const WEDGE_ID = "3733_1";
+export const NIGHT_ID = "373_nightfall";
 const SHELTER_ID = "373_shelter";
 const SKIP_ID = "373_wedge_skip";
 const CRIT_ID = "373_wedge_crit";
 const SEAL_ID = "373_wedge_seal";
 const NOTE_CHOSEN = "yato373:chosen=";
+const NOTE_NIGHT = "yato373:night=";       // on the summon: "<Yato turns left>:<was targetable>"
 const NOTE_DONE = "yato373:done=";
 const NOTE_PACTS = "yato373:pacts=";
 const NOTE_S3_TARGET = "yato373:s3target=";
@@ -69,6 +78,9 @@ const waltzDef = () => markDef({ id: WALTZ_ID, name: "共舞", category: StatusC
   desc: "【通用、印记】上限7层，每层增加自身10%行动条。" }, StatusBook);
 const wedgeDef = () => markDef({ id: WEDGE_ID, name: "夜之楔", category: StatusCategory.DEBUFF_MARK, durationPolicy: "GLOBAL", dispellable: false, removable: false,
   desc: "【减益、印记】唯一效果。共7种楔子。被附加的目标回合开始前需从2种随机楔子中选择触发效果和时机。（betting: 选择结算后移除）" }, StatusBook);
+const nightDef = () => markDef({ id: NIGHT_ID, name: "夜幕", category: StatusCategory.COMMON_MARK, durationPolicy: "GLOBAL",
+  preventsAction: true, locksTimeline: true, suppressPassive: true, immuneTo: ["CONTROL", "DEBUFF", "BANISH"],
+  desc: "使召唤位的召唤物视为暂时离场，并使其无法动作、行动条锁定、失去所有技能且无法获得印记和状态。" }, StatusBook);
 const shelterDef = () => markDef({ id: SHELTER_ID, name: "黑夜的庇护", category: StatusCategory.BUFF_STATE, durationPolicy: "GLOBAL",
   desc: "七夜秘仪：受到的伤害降低49%，获得70%效果抵抗；每次夜之契触发时减少7% / 10%。" }, StatusBook);
 const skipDef = () => markDef({ id: SKIP_ID, name: "夜之楔·跳过回合", category: StatusCategory.COMMON_MARK, durationPolicy: "TARGET_TURN", preventsAction: true,
@@ -135,9 +147,44 @@ export async function gainWaltz(battle: any, y: Entity, n: number, reason: strin
   }
 }
 
-/** 7 stacks and able to act: consume all, 3 × 77% ATK true damage on the lowest-HP enemy. */
+/** Living enemy units in the summon slot that are on the field (not already in Nightfall). */
+const slotSummons = (battle: any, y: Entity): Entity[] =>
+  foeUnits(battle, y).filter(s => isSummonUnit(s) && s.caps.occupiesSummonSlot && !s.hasStatus(NIGHT_ID));
+
+/** Awakened 夜之邀约: 夜幕 on a summon (glossary 3732): off the field, no action, bar locked, no skills. */
+function nightfall(battle: any, y: Entity, s: Entity): void {
+  const turns = YATO.nightTurns + (inOwnTurn(battle, y) ? 1 : 0);
+  // SPD 0 freezes its bar (locksTimeline only stops bar changes).
+  s.addStatus(nightDef(), y.id, 1, PERSIST, [{ prop: "spd", value: -100, mode: "ADD_RATE" }], 1);
+  setNote(s, NOTE_NIGHT, turns + ":" + (s.caps.canBeTargeted ? 1 : 0));
+  s.setTargetable(false, NIGHT_ID);
+  battle.trace.push({ t: "STATUS_APPLY", src: y.id, dst: s.id, status: NIGHT_ID, name: "夜幕", category: StatusCategory.COMMON_MARK, duration: turns, known: true, skill: "夜之邀约" });
+}
+
+/** One of Yato's own turns ended (or, `all`, he was defeated): Nightfall counts down and lifts. */
+function tickNight(battle: any, y: Entity, all = false): void {
+  for (const s of battle.teams[1 - y.teamId].summons as Entity[]) {
+    const st = s.statuses.find(x => x.def.id === NIGHT_ID && x.sourceId === y.id);
+    if (!st) continue;
+    const [left, targetable] = (noteValue(s, NOTE_NIGHT) ?? "1:1").split(":").map(Number);
+    if (!all && left > 1) { setNote(s, NOTE_NIGHT, (left - 1) + ":" + targetable); continue; }
+    s.expireStatus(st);
+    setNote(s, NOTE_NIGHT, null);
+    if (targetable) s.setTargetable(true, NIGHT_ID);
+    battle.trace.push({ t: "STATUS_EXPIRE", id: s.id, status: NIGHT_ID, name: "夜幕", reason: all ? "SOURCE_DEFEATED" : "DURATION" });
+  }
+}
+
+/** 7 stacks and able to act: consume all, Nightfall on the enemy summon; none ⇒ 3 × 77% ATK true damage on the lowest-HP enemy. */
 async function invite(battle: any, y: Entity): Promise<void> {
   if (!y.alive || isActionPrevented(y.statusDefs())) return;
+  const summons = slotSummons(battle, y);
+  if (summons.length) {
+    setStackedStatus(y, waltzDef(), 0, YATO.waltzCap, y.id, []);
+    battle.trace.push({ t: "STACKS_CONSUMED", id: y.id, status: WALTZ_ID, name: "共舞", from: YATO.waltzCap, to: 0, reason: "NIGHTFALL", skill: "夜之邀约" });
+    for (const s of summons) nightfall(battle, y, s);
+    return;
+  }
   const pool = aliveEnemies(battle, y);
   if (!pool.length) return;
   setStackedStatus(y, waltzDef(), 0, YATO.waltzCap, y.id, []);
@@ -303,7 +350,7 @@ async function resetWedges(battle: any, y: Entity): Promise<void> {
     const pool = aliveEnemies(battle, y);
     if (!pool.length) break;
     battle.rng.expect("yato373_reset_hit#" + (h + 1));
-    const v = battle.rng.pick(pool) ?? pool[0];
+    const v = randomHitTarget(battle, y, battle.rng.pick(pool) ?? pool[0]);
     await trueHit(battle, y, v, YATO.resetRatio, "HIT:夜之楔#" + (h + 1), { tag: "夜之楔·重置" });
     if (push > 0 && v.alive) shiftBar(battle, v, -push, "夜之楔");
   }
@@ -338,7 +385,13 @@ export const YATO_PATCHES = Object.freeze({
 export function installYato(battle: any, entities: Entity[]): Array<{ entityId: number; mechanic: string }> {
   const out: Array<{ entityId: number; mechanic: string }> = [];
   if (!bettingActive()) return out;
-  for (const y of entities.filter(isYato373)) {
+  const units = entities.filter(isYato373);
+  if (units.length) installTurnTracker(battle);
+  for (const y of units) {
+    registerOwnerHandler(battle, "betting:373:night-turn:" + y.id, y.id, EV.TURN_END, (ctx: any) => {
+      if (ctx?.actor?.id === y.id && (ctx.type === "NORMAL" || ctx.type === "NEW_TURN")) tickNight(battle, y);
+    }, "SELF", { passive: false });
+    registerOwnerHandler(battle, "betting:373:night-death:" + y.id, y.id, EV.DEATH, () => { if (!y.alive) tickNight(battle, y, true); }, "SELF", { passive: false });
     const reg = (code: string, fn: (ctx: any) => Promise<void> | void, passive: boolean, range: "SELF" | "ALL" = "ALL") =>
       registerOwnerHandler(battle, "betting:373:" + code + (passive ? ":p:" : ":a:") + y.id, y.id, code, fn, range, { passive });
     // 黑夜的庇护 (active skill text, battle start).
@@ -365,7 +418,7 @@ export function installYato(battle: any, entities: Entity[]): Array<{ entityId: 
       const a: Entity | undefined = ctx?.actor;
       if (a && a.teamId !== y.teamId) await onBearerTurnEnd(battle, y, a);
     }, false);
-    out.push({ entityId: y.id, mechanic: "黑夜的庇护 · 夜之楔 (7 wedges, 夜之契, reset) · 夜之邀约 (共舞, lifesteal)" });
+    out.push({ entityId: y.id, mechanic: "黑夜的庇护 · 夜之楔 (7 wedges, 夜之契, reset) · 夜之邀约 (共舞, lifesteal, 夜幕 on the enemy summon)" });
   }
   return out;
 }

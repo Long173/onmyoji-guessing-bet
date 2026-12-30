@@ -38,6 +38,7 @@ import {
 import { bearerTurnControl } from "./betting-fengyang.ts";
 import { installTurnTracker, inOwnTurn, isAoeHit } from "./betting-scope.ts";
 import { redirectShare, isShareDamage } from "./betting-amezaiku.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const KOMATSU = Object.freeze({
   hide: 0.25, guardPart: 0.8, provoke: 0.5, provokeTurns: 1,
@@ -152,7 +153,7 @@ function rage(x: any): Hook | null {
           const pool = (battle.enemiesOf(k.teamId) as Entity[]).filter(v => v.alive && !untargetableInBetting(v));
           if (!pool.length) return;
           if (h === 0 && primary?.alive && primary.teamId !== k.teamId) victim = primary;
-          else { battle.rng.expect("hit_target:" + name + "#" + (h + 1)); victim = battle.rng.pick(pool) as Entity; }
+          else { battle.rng.expect("hit_target:" + name + "#" + (h + 1)); victim = randomHitTarget(battle, k, battle.rng.pick(pool) as Entity); }
           const v = victim!;
           n = seen.get(v.id) ?? 0;
           seen.set(v.id, n + 1);

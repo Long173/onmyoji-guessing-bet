@@ -42,7 +42,7 @@ import { envHealMultiplier } from "../kernel/environment.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, ensureGlobalHandler,
-  kbBaseAtk, stacksOn, setStackedStatus, entityById,
+  kbBaseAtk, stacksOn, setStackedStatus, entityById, isVictim
 } from "./betting-shared.ts";
 
 export const KUSA = Object.freeze({
@@ -172,7 +172,7 @@ function arrowHook(x: any): Hook {
     kind: "DANDELION_ARROW",
     run: async (battle, k, hurt, primary) => {
       const enemies = () => battle.enemiesOf(k.teamId).filter((v: Entity) => v.alive);
-      const target: Entity | undefined = primary?.alive && primary.teamId !== k.teamId ? primary : enemies()[0];
+      const target: Entity | undefined = primary?.alive && isVictim(k, primary) ? primary : enemies()[0];
       if (!target) return;
       hurt.push(target);
       await battle.withinResolution({ id: "HIT:" + x.name + "#1", type: "HIT" }, async () => {

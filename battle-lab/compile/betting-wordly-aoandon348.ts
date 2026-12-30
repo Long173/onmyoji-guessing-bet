@@ -38,7 +38,7 @@ import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import { castRecordOf, recordCast } from "./cast-record.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, setStackedStatus, targetableFoes,
-  applyContested, drainOrbs, payOrFallback, passiveSuppressed, noteValue, setNote, PERSIST,
+  applyContested, drainOrbs, payOrFallback, passiveSuppressed, noteValue, setNote, PERSIST, isVictim
 } from "./betting-shared.ts";
 import { installTurnTracker, inOwnTurn } from "./betting-scope.ts";
 
@@ -253,7 +253,7 @@ function lamp(x: any): Hook {
     kind: "WORDLY348_LAMP",
     run: async (battle, m, hurt, primary) => {
       const foes = targetableFoes(battle, m);
-      const main = primary?.alive && primary.teamId !== m.teamId ? primary : foes[0];
+      const main = primary?.alive && isVictim(m, primary) ? primary : foes[0];
       if (!main) return;
       const all = [main, ...foes.filter(v => v !== main)];
       hurt.push(...all.filter(v => !hurt.includes(v)));

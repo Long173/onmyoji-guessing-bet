@@ -199,7 +199,7 @@ sec("[4] 久次良: 骨盾, 鲸骨·驻, 以守为攻, 鱼鳞之备");
   await hit(b, v2, a2, 100);
   ok("Offense stance: no 以守为攻", !hasBone(a2) && !since(b, m6).some((x: any) => x.t === "COUNTER"));
   await cast(b, k, "332_03", k);
-  ok("方圆之备 (minimal) → back to Defense stance, aura back", stanceOf(k) === "DEFENSE" && has(a1, AURA_ID));
+  ok("方圆之备 → back to Defense stance, aura back", stanceOf(k) === "DEFENSE" && has(a1, AURA_ID));
   // turn-end: 80% mark, or heal when already marked
   a1.hp = a1.maxHp * 0.5;
   let healed = 0, marked = 0;

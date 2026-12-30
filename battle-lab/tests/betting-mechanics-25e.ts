@@ -1,7 +1,7 @@
 // tests/betting-mechanics-25e.ts — pool kit 百目鬼 293 Dodomeki (betting-dodomeki.ts), MAX (betting) mode:
 //   Eye Flame 120% + Gaze State extension, Demon Eyes 80% per enemy crit (5 ⇒ free Eyes of Curse), Eyes of Curse
 //   (2 onibi, 100% base Gaze State on every enemy, 1 bearer turn), Gaze State ⇒ own-turn action replaced by Evil Light
-//   (3 onibi + indirect 244% of Dodomeki's ATK to itself; short ⇒ action lost), hand-written KB AI, patches, full
+//   (3 onibi; she deals 244% ATK + 8% max HP per gazed enemy, cap 600% ATK, indirect; short ⇒ action lost), hand-written KB AI, patches, full
 //   battle; BASE: nothing.
 // Run: node battle-lab/tests/betting-mechanics-25e.ts
 const R = new URL("../", import.meta.url).href;
@@ -89,7 +89,7 @@ sec("[2] Effect RES contest");
   ok("a huge-RES enemy resists Gaze State", !gaze(foes[0]));
 }
 
-sec("[3] Evil Light: gazed enemy's own turn = 3 onibi + indirect 244% of Dodomeki's ATK to itself");
+sec("[3] Evil Light: gazed enemy's own turn = 3 onibi + indirect 244% ATK + 8% max HP per gazed enemy (cap 600% ATK)");
 {
   const { b, d, foes } = await match([unit(293, 20000, { atk: 5000 })], [unit(220, 300000)]);
   b.teams[0].orbs.orb = 8;
@@ -107,9 +107,9 @@ sec("[3] Evil Light: gazed enemy's own turn = 3 onibi + indirect 244% of Dodomek
   ok("Dodomeki untouched", d.hp === dHp0);
   // reference: same hit through the kernel on a twin battle
   const twin = await match([unit(293, 20000, { atk: 5000 })], [unit(220, 300000)]);
-  const ref = await hit(twin.b, twin.d, twin.foes[0], twin.d.prop("atk") * 2.44, DamageType.INDIRECT);
-  ok("indirect 244% of Dodomeki's ATK", near(hp0 - v.hp, ref.final), `${hp0 - v.hp} vs ${ref.final}`);
-  ok("Gaze State expired at the bearer's turn end", !gaze(v));
+  const ref = await hit(twin.b, twin.d, twin.foes[0], E.evilLightBase(twin.d.prop("atk"), twin.foes[0].maxHp, 1), DamageType.INDIRECT);
+  ok("indirect hit of Dodomeki, here at the 600% ATK cap", twin.foes[0].maxHp * 0.08 > 5000 * 3.56 && near(hp0 - v.hp, ref.final), `${hp0 - v.hp} vs ${ref.final}`);
+  ok("Gaze State gone after Evil Light", !gaze(v));
 }
 
 sec("[4] Evil Light short of onibi / unable to act");

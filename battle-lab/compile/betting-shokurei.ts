@@ -6,6 +6,8 @@
 //   热浪 369_02   · 唯一效果. Allies deal +50% damage outside their own turn (L4). L5: when the ally with the
 //                  highest initial crit damage selects a single enemy target in its own turn, Shokurei assists
 //                  with a normal attack (a pseudo turn, so outside his turn). The compiled IR had no effect.
+//                  Awakened (vdlonmyoji 3692 awake): each time an ally enters 饱食, Shokurei +30% ATK, max 5 stacks
+//                  (kept for the battle; added after that meal's heal; not gained while his passive is sealed).
 //   梦想料理 369_03 · 2 onibi (L2). A selected ally (not himself, not already eating) gets 用餐 until the end of its
 //                  next turn: its damage in its own turn -30%, damage taken -40%. At the end of that turn it eats:
 //                  用餐 ends, it gets 饱食, 庇护 for 1 turn (L3, blocks 1 control) and all allies heal 78% of
@@ -16,17 +18,17 @@
 //   AI (data/kb/ai.json): 3技能 when at least 2 allies are alive, otherwise normal attack; 3技能 targets the ally
 //   with the highest crit damage (ties: lineup order). The KB condition "我方存活数量大于等于2时" did not compile
 //   (the dictionary only knows "≥"), so the engine never cast it.
-// Not modelled: L3 "初始暴击伤害最高的友方额外获得30%协战概率"; the 进化 ATK stacks (unknown whether evolved).
+// Not modelled: L3 "初始暴击伤害最高的友方额外获得30%协战概率".
 import type { Entity } from "../kernel/entity.ts";
 import { EV, StatusCategory, TurnType } from "../kernel/types.ts";
 import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import { targetModeOf } from "./skill-compiler.ts";
-import { bettingActive, isSummonUnit, skillById, entityById, ensureGlobalHandler, markDef, noteValue, setNote, PERSIST, levelNumber } from "./betting-shared.ts";
+import { bettingActive, isSummonUnit, skillById, entityById, ensureGlobalHandler, markDef, noteValue, setNote, PERSIST, levelNumber, passiveSuppressed, setStackedStatus, stacksOn } from "./betting-shared.ts";
 import { inOwnTurn, isSupportDamage, dealUndefended } from "./betting-scope.ts";
 
 export const SHOKUREI = Object.freeze({
   offTurn: 0.5, mealDealt: 0.3, mealTaken: 0.4, fullTurns: 3, feastRatio: 1.58, feastAtkPerEnemy: 0.66,
-  mealHealAtk: 0.78, vuln: 0.2, vulnTurns: 2, minAllies: 2,
+  mealHealAtk: 0.78, vuln: 0.2, vulnTurns: 2, minAllies: 2, craftAtk: 0.3, craftCap: 5,
 });
 
 export const SHOKUREI_PATCHES: Readonly<Record<string, { note: string; patch: Record<string, unknown> }>> = Object.freeze({
@@ -47,6 +49,10 @@ const SHELTER_DEF = () => markDef({ id: "bet:3696_1", name: "庇护", category: 
   desc: "betting-shokurei: 可抵挡1次控制效果", immuneTo: ["CONTROL"], consumeOnImmune: true, durationPolicy: "TARGET_TURN" }, StatusBook);
 const VULN_DEF = () => markDef({ id: "bet:3691_vuln", name: "易伤", category: StatusCategory.DEBUFF_STATE,
   desc: "betting-shokurei: 受到的伤害提升20%（开锅 L5，回合外施放）", dispellable: true, removable: true, durationPolicy: "TARGET_TURN" }, StatusBook);
+
+export const CRAFT_ID = "bet:3692_craft";
+const CRAFT_DEF = () => markDef({ id: CRAFT_ID, name: "热浪·厨艺", category: StatusCategory.BUFF_MARK,
+  desc: "betting-shokurei: 每当友方目标进入饱食时，攻击提升30%，最多叠加5次" }, StatusBook);
 
 const isShokurei = (e: Entity | null | undefined): boolean => !!e && !!skillById(e, "369_03");
 const hasMeal = (e: Entity): boolean => e.statuses.some(s => s.def.id === "bet:3693_1");
@@ -107,6 +113,12 @@ async function finishMeal(battle: any, eater: Entity): Promise<void> {
   battle.trace.push({ t: "MEAL_FINISHED", id: eater.id, chef: chef?.id ?? null, damage: dmg, feastIn: SHOKUREI.fullTurns, skill: "梦想料理" });
   if (chef?.alive) {
     for (const m of aliveAllies(battle, chef)) await battle.heal(chef, m, chef.prop("atk") * SHOKUREI.mealHealAtk, { crit: false });
+    // Awakened 热浪 (passive): +30% ATK each time an ally enters 饱食, max 5.
+    if (!passiveSuppressed(chef)) {
+      const n = setStackedStatus(chef, CRAFT_DEF(), stacksOn(chef, CRAFT_ID, chef.id) + 1, SHOKUREI.craftCap, chef.id,
+        [{ prop: "atk", value: SHOKUREI.craftAtk, mode: "ADD_RATE" }]);
+      battle.trace.push({ t: "STATUS_APPLY", src: chef.id, dst: chef.id, status: CRAFT_ID, name: "热浪·厨艺", category: StatusCategory.BUFF_MARK, duration: PERSIST, known: true, stacks: n, skill: "热浪" });
+    }
   }
 }
 
@@ -187,7 +199,7 @@ export function installShokurei(battle: any, entities: Entity[]): Array<{ entity
   ensureGlobalHandler(battle, "betting:369:feast", EV.TURN_END, async (ctx: any) => { if (ctx?.actor) await tickFull(battle, ctx.actor); });
   for (const chef of chefs) {
     const carry = carryOf(battle, chef);
-    out.push({ entityId: chef.id, mechanic: "热浪 / 梦想料理" + (carry ? " / 助战→" + carry.id : "") });
+    out.push({ entityId: chef.id, mechanic: "热浪 (+30% ATK per 饱食, max 5) / 梦想料理" + (carry ? " / 助战→" + carry.id : "") });
     if (!carry) continue;
     ensureGlobalHandler(battle, "betting:369:assist:" + chef.id, EV.SKILL_END, async (ctx: any) => {
       if (ctx?.actor?.id !== carry.id || (ctx.type !== "NORMAL" && ctx.type !== "NEW_TURN")) return;

@@ -28,7 +28,7 @@ import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit } from "./betting-m7.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, ensureGlobalHandler,
-  isControlDef, isDebuffOrControl, shiftBar, entityById,
+  isControlDef, isDebuffOrControl, shiftBar, entityById, isVictim
 } from "./betting-shared.ts";
 
 export const KAORU = Object.freeze({
@@ -164,7 +164,7 @@ function throwHook(x: any): any {
   return {
     kind: "KAORU_THROW",
     run: async (battle: any, k: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== k.teamId ? primary : battle.enemiesOf(k.teamId).find((e: Entity) => e.alive);
+      const v = primary?.alive && isVictim(k, primary) ? primary : battle.enemiesOf(k.teamId).find((e: Entity) => e.alive);
       if (!v) return;
       hurt.push(v);
       await battle.withinResolution({ id: "HIT:" + x.name + "#1", type: "HIT" }, async () => {

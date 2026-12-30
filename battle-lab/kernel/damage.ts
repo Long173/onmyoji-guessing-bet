@@ -236,7 +236,7 @@ export async function dealDamage(battle: Battle, input: DamageInput): Promise<Da
   //   也唯一能逐事件核对的量。没有它，模拟侧的时间线与人工观测根本无法逐条比对。
   battle.trace.push({
     t: "DAMAGE", type, src: source.id, dst: target.id,
-    final: GameMath.display(res.final), applied: m.applied, absorbed: m.absorbed, crit: isCrit,
+    final: GameMath.display(res.final), applied: m.applied, absorbed: m.absorbed, crit: res.isCrit,
     hpBefore: GameMath.display(m.hpBefore), hpAfter: GameMath.display(m.hpAfter),
     breakdown,
   });

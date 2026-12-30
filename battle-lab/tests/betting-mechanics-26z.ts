@@ -224,9 +224,13 @@ sec("[3] Dream Mountain Fox Shadow: barrier");
 sec("[4] AI (compiled KB row) + full battle");
 {
   let finished = 0, barriers = 0, recastWhileUp = 0, condFalse = 0, guards = 0, absorbs = 0, counters = 0, cuts = 0, flames = 0;
-  for (let seed = 1; seed <= 4; seed++) {
+  // Seeds 5-8: he covers the lowest other ally all the time, so Guards break only when they are small (10% of his HP) and the
+  // allies are sturdy and attacked first.
+  for (let seed = 1; seed <= 8; seed++) {
+    const red = seed <= 4 ? [HAKU({ spd: 120 }), unit(237, 40000), unit(262, 40000)]
+      : [unit(237, 120000), unit(262, 120000), HAKU({ spd: 120, hp: 12000 })];
     const hard = { atk: 25000 };
-    const { b, h } = await match([HAKU({ spd: 120 }), unit(237, 40000), unit(262, 40000)], [unit(243, 40000, hard), unit(201, 40000, hard), unit(210, 40000, hard), unit(269, 40000, hard)], seed, false);
+    const { b, h } = await match(red, [unit(243, 40000, hard), unit(201, 40000, hard), unit(210, 40000, hard), unit(269, 40000, hard)], seed, false);
     await b.run();
     const tr = b.trace as any[];
     if (b.winner !== undefined && b.winner !== null) finished++;
@@ -240,7 +244,7 @@ sec("[4] AI (compiled KB row) + full battle");
     cuts += tr.filter((t: any) => t.t === "FIELD_DAMAGE_CUT").length;
     flames += tr.filter((t: any) => t.t === "STATUS_APPLY" && t.status === E.FLAME_ID).length;
   }
-  ok("battles finish", finished === 4, String(finished));
+  ok("battles finish", finished === 8, String(finished));
   ok("barrier opened", barriers > 0, String(barriers));
   ok("barrier up ⇒ AI uses Flame Shadow", condFalse > 0, String(condFalse));
   ok("never recast while the barrier is up", recastWhileUp === 0, String(recastWhileUp));

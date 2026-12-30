@@ -35,7 +35,7 @@ import { createField, clearField, fieldsOf } from "../kernel/field.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, controlsOn, isDebuffOrControl,
-  isControlDef, targetableFoes, foeUnits, untargetableInBetting, passiveSuppressed, stacksOn, setStackedStatus, shiftBar, payOrFallback, PERSIST,
+  isControlDef, targetableFoes, foeUnits, untargetableInBetting, passiveSuppressed, stacksOn, setStackedStatus, shiftBar, payOrFallback, PERSIST, isVictim
 } from "./betting-shared.ts";
 import { castRecordOf, recordCast } from "./cast-record.ts";
 
@@ -146,7 +146,7 @@ function moonSkill(star: any): any {
     pickTarget: (_battle: any, _self: Entity, enemies: Entity[]) => lowest(enemies.filter(e => e.alive && !untargetableInBetting(e))),
     execute: async (battle: any, k: Entity, target: Entity, _ctx?: any, opts?: { free?: boolean }) => {
       k.usedSkills.add(MOON);
-      const v = target?.alive && target.teamId !== k.teamId ? target : lowest(targetableFoes(battle, k));
+      const v = target?.alive && isVictim(k, target) ? target : lowest(targetableFoes(battle, k));
       if (!v) return;
       const held = battle.teams[k.teamId].orbs.current;
       const cost = moonPayment(held, scarsOf(k, v)), free = !!opts?.free;

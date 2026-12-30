@@ -41,7 +41,7 @@ import { grantExtraTurn } from "../kernel/extra-turn.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, noteValue, setNote, setStackedStatus, stacksOn,
-  controlsOn, clearControls, shiftBar, targetableFoes, untargetableInBetting,
+  controlsOn, clearControls, shiftBar, targetableFoes, untargetableInBetting, isVictim
 } from "./betting-shared.ts";
 
 export const TANJIRO = Object.freeze({
@@ -151,7 +151,7 @@ function damageHook(x: any): Hook | null {
     kind: "TANJIRO359",
     run: async (battle, t, hurt, primary) => {
       if (x.id === "359_03") return flowingDance(battle, t, x, hurt);
-      const v = primary?.alive && primary.teamId !== t.teamId ? primary : targetableFoes(battle, t)[0];
+      const v = primary?.alive && isVictim(t, primary) ? primary : targetableFoes(battle, t)[0];
       if (!v) return;
       if (!hurt.includes(v)) hurt.push(v);
       if (x.id === "359_01") return basicStrike(battle, t, v, x);

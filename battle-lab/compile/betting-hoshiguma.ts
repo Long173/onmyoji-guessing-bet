@@ -8,7 +8,7 @@
 // (immunity, dodge, action bar) did nothing.
 //   听咱一言 Hear Me Out (342_01) · 100% ATK (compiled). Empowered by the last 342_03: 40% base chance to Confuse the
 //        target for 1 turn (bearer's turns). Then, if the target is Confused: L5 100% chance it immediately performs a
-//        normal attack (a pseudo turn; a Confused unit attacks a Target of All bearer first).
+//        normal attack (a pseudo turn; a Target of All bearer first, else a random unit of the field).
 //   刀下留人 Spare Them (342_02, passive) · immune to Confusion. Hit by an enemy normal attack while able to act: L5 45%
 //        to Dodge that whole attack (its damage, and the debuffs / controls it carries) and Confuse the attacker for
 //        1 turn (no chance written: effect RES contest only; lasts through its next turn when it lands in its own
@@ -25,7 +25,7 @@
 //   · 342_03 adds 5 stacks (no cap written); the mark has no chance written (effect RES contest only).
 //   · The immediate normal attack / counter are pseudo turns: they do not tick status durations (the engine
 //     counts real turns only; the kit's old +1 compensation was removed with that engine fix).
-//   · Dodge covers enemy attackers only (allied attacks on Hoshiguma cannot happen in this engine).
+//   · Dodge covers enemy attackers only; a Confused ally always hits her.
 import type { Entity } from "../kernel/entity.ts";
 import { EV, StatusCategory, TurnType } from "../kernel/types.ts";
 import { StatusBook, isActionPrevented } from "../kernel/status.ts";
@@ -36,12 +36,14 @@ import { targetableFoes,
 } from "./betting-shared.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 import { inOwnTurn, currentSkillOf } from "./betting-scope.ts";
+import { CONFUSE_ID, TARGET_OF_ALL_ID, confusedTarget } from "./betting-confusion.ts";
 
 export const HOSHIGUMA = Object.freeze({
   immediateAttack: 1.0, empowerConfuse: 0.4, dodge: 0.45, barOnGone: 0.1, barOnDispel: 0.2,
   markStacks: 5, markCap: 99, markBasicTaken: 0.2, aoeConfuse: 0.4,
 });
-export const MARK_ID = "bet:3423_1", DODGE_ID = "bet:342_dodge", CONFUSE_ID = "confuse";
+export const MARK_ID = TARGET_OF_ALL_ID, DODGE_ID = "bet:342_dodge";
+export { CONFUSE_ID };
 const N_EMPOWER = "342:empower:";
 
 const markDefOf = () => markDef({ id: MARK_ID, name: "众矢之的", category: StatusCategory.DEBUFF_MARK,
@@ -92,7 +94,8 @@ async function onSkillEnd(battle: any, h: Entity, ctx: any): Promise<void> {
   const basic = basicOf(v);
   if (!basic) return;
   battle.trace.push({ t: "PASSIVE_PROC", actor: h.id, skill: "听咱一言", target: v.id, effect: "混乱目标立即进行一次普攻" });
-  await battle.runPseudoTurn(v, TurnType.PSEUDO_TURN, { skill: basic });
+  const target = confusedTarget(battle, v);
+  await battle.runPseudoTurn(v, TurnType.PSEUDO_TURN, { skill: basic, ...(target ? { target } : {}) });
 }
 
 async function wineBowl(battle: any, h: Entity, v: Entity | null, skill: string): Promise<void> {

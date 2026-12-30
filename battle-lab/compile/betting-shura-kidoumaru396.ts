@@ -18,7 +18,8 @@
 //        every enemy, without the targets' souls.
 // AI (hand-written, KB row + duel note): no Soul Web → skill 2, Soul Web → skill 3, onibi short → basic; targets random.
 // Readings (unverified):
-//   · -30% per stack is additive between stacks (3 stacks: -90%) and multiplies with other damage modifiers.
+//   · -30% per stack multiplies between stacks (3 stacks: x 0.343, about -66%; provisional user choice 2026-12-24, not checked in
+//     game; the other reading is additive, -90%) and with other damage modifiers.
 //   · The bar lock is on the cast target alone, also when the damage hits everyone ("该目标"; only the damage is widened).
 //     It has no written chance ⇒ contested by effect RES like every enemy debuff here; so is putting Soul Loss on.
 //   · Soul Loss is not in the tips_3 control list ⇒ control immunity does not stop the forced attack. "友方目标" includes
@@ -35,7 +36,7 @@ import { rollStatusContest } from "../kernel/resist.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, setStackedStatus, applyContested,
-  shiftBar, noteValue, setNote, targetableFoes, withEnemiesSuppressed, entityById, untargetableInBetting, PERSIST,
+  shiftBar, noteValue, setNote, targetableFoes, withEnemiesSuppressed, entityById, untargetableInBetting, PERSIST, isVictim
 } from "./betting-shared.ts";
 import { inOwnTurn, installTurnTracker } from "./betting-scope.ts";
 
@@ -140,7 +141,7 @@ function cutDamage(k: Entity, ctx: any): void {
   const res = ctx?.result;
   if (ctx?.input?.target?.id !== k.id || !res || res.ignoresModifiers) return;
   const n = webStacks(k);
-  if (n > 0) res.final *= Math.max(0, 1 - SHURA.webCut * n);
+  if (n > 0) res.final *= (1 - SHURA.webCut) ** n;
 }
 
 // ───────────────────────── 骨锁拥魂 ─────────────────────────
@@ -223,7 +224,7 @@ function damageHook(x: any): Hook | null {
     kind: "SHURA396_MAZE",
     run: async (battle, k, hurt, primary) => {
       const foes = targetableFoes(battle, k);
-      const main = primary?.alive && primary.teamId !== k.teamId ? primary : foes[0];
+      const main = primary?.alive && isVictim(k, primary) ? primary : foes[0];
       if (!main) return;
       const webbed = webStacks(k) > 0;
       if (webbed) gainWeb(battle, k, SHURA.webPerUlt, ULT);

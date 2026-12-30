@@ -27,8 +27,9 @@ import { StatusBook, findImmuneStatus } from "../kernel/status.ts";
 import { rollStatusContest, reportResist } from "../kernel/resist.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler,
-  stacksOn, setStackedStatus, shiftBar, clearControls,
+  stacksOn, setStackedStatus, shiftBar, clearControls, isVictim
 } from "./betting-shared.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const HANNYA = Object.freeze({
   markCap: 9,
@@ -151,7 +152,7 @@ export function hannyaDamageHook(x: any): Hook | null {
   if (x?.id === "331_01") return {
     kind: "HANNYA_BASIC",
     run: async (battle, self, hurt, primary) => {
-      const t = primary?.alive && primary.teamId !== self.teamId ? primary : aliveEnemies(battle, self)[0];
+      const t = primary?.alive && isVictim(self, primary) ? primary : aliveEnemies(battle, self)[0];
       if (!t) return;
       if (!fieldOpen(self)) { await hit(battle, self, t, HANNYA.basicRatio, "HIT:" + x.name + "#1", hurt, null); return; }
       for (let i = 0; i < HANNYA.fieldBasicHits; i++) {
@@ -162,7 +163,7 @@ export function hannyaDamageHook(x: any): Hook | null {
   if (x?.id === "331_03") return {
     kind: "HANNYA_ULT",
     run: async (battle, self, hurt, primary) => {
-      const t = primary?.alive && primary.teamId !== self.teamId ? primary : aliveEnemies(battle, self)[0];
+      const t = primary?.alive && isVictim(self, primary) ? primary : aliveEnemies(battle, self)[0];
       for (let i = 0; i < HANNYA.ultHits && t; i++) await hit(battle, self, t, HANNYA.ultRatio, "HIT:" + x.name + "#1." + (i + 1), hurt, null);
       const waves = fieldOpen(self) ? 2 : 1;
       for (let w = 0; w < waves; w++) {
@@ -173,7 +174,7 @@ export function hannyaDamageHook(x: any): Hook | null {
         const pool = aliveEnemies(battle, self);
         if (!pool.length) break;
         battle.rng.expect("hannya331_l5#" + (i + 1));
-        const v = battle.rng.pick(pool) ?? pool[0];
+        const v = randomHitTarget(battle, self, battle.rng.pick(pool) ?? pool[0]);
         await hit(battle, self, v, HANNYA.ultRatio, "HIT:" + x.name + "#3." + (i + 1), hurt, null);
       }
     },

@@ -3,7 +3,7 @@
 //     both assembly paths, panel echo still on the unscaled input, BASE unchanged;
 //   · Garuda's 10% max-HP heal back to the KB text (the 24.2% calibration double-counted the HP scale);
 //   · referee rounds (kernel/policies.ts; since 2026-11-24 a speed-114 referee clock, the 8-action preset kept);
-//   · Fengyang L5 bar once per referee round, style switches only on own-turn casts (betting-fengyang.ts);
+//   · Fengyang L5 bar once per battle, style switches only on own-turn casts (betting-fengyang.ts);
 //   · "highest ATK ally" targeting = panel ATK + permanent kit forms (Yin Ungaikyo), not debuffs (ai-compiler.ts).
 // Run: node battle-lab/tests/betting-mechanics-10.ts
 import fs from "node:fs";
@@ -103,7 +103,7 @@ sec("[3] Referee rounds: the speed-114 clock (default) still gives ~8 actions pe
   ok("damage ×1.15 per round from round 1", near(rounds[0].damageMultiplier, 1.15) && near(rounds[1].damageMultiplier, 1.3));
 }
 
-sec("[4] Fengyang: +100% bar once per referee round; only own-turn casts switch the style");
+sec("[4] Fengyang: +100% bar once per battle; only own-turn casts switch the style");
 {
   const { b, find, enemies } = await match([unit(575, 20000, { atk: 4000 }), unit(201, 20000), unit(201, 20000)], 3);
   const f = find(575), foes = enemies();
@@ -116,21 +116,21 @@ sec("[4] Fengyang: +100% bar once per referee round; only own-turn casts switch 
   await dispatch(b, "TURN_START", foes[0]);
   await cast(b, f, "575_01", foes[1]);
   ok("basic attack outside his turn (邀战): style stays 晴空", styleOf(f) === "SKY" && f.hasStatus(SKY_ID));
-  // Next own turn, same referee round: the switch to 霁雪 gives no bar.
+  // Next own turn: the switch to 霁雪 gives no bar.
   b.turn++;
   emptyBar(b, f);
   await dispatch(b, "TURN_START", f);
   p0 = pos(b, f);
   await cast(b, f, "575_01", foes[1]);
-  ok("next turn, same round: switch to 霁雪 but no second bar boost", styleOf(f) === "SNOW" && pos(b, f) - p0 < 1, String(pos(b, f) - p0));
-  // New referee round: the boost is available again.
+  ok("next turn: switch to 霁雪 but no second bar boost", styleOf(f) === "SNOW" && pos(b, f) - p0 < 1, String(pos(b, f) - p0));
+  // A referee round is not a new 回目: still no second boost.
   b.environment.round = (b.environment.round ?? 0) + 1;
   b.turn++;
   emptyBar(b, f);
   await dispatch(b, "TURN_START", f);
   p0 = pos(b, f);
   await cast(b, f, "575_03", foes[0]);
-  ok("new referee round: switch to 晴空 gives +100% again", styleOf(f) === "SKY" && pos(b, f) - p0 >= 9999, String(pos(b, f) - p0));
+  ok("after a referee round: switch to 晴空, still no second bar boost", styleOf(f) === "SKY" && pos(b, f) - p0 < 1, String(pos(b, f) - p0));
 }
 
 sec("[5] Highest-ATK ally targeting: panel ATK + permanent forms (Yin Ungaikyo), not debuffs");

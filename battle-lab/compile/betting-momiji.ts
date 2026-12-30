@@ -33,8 +33,9 @@ import { StatusBook, findImmuneStatus } from "../kernel/status.ts";
 import { dealDamage } from "../kernel/damage.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler,
-  ensureGlobalHandler, stacksOn, setStackedStatus, shiftBar,
+  ensureGlobalHandler, stacksOn, setStackedStatus, shiftBar, isVictim
 } from "./betting-shared.ts";
+import { registerPierce, setCountedDef } from "./betting-pierce.ts";
 import { currentSkillOf, inOwnTurn } from "./betting-scope.ts";
 import { onBarIncrease, onBarAdjust } from "./betting-bar.ts";
 
@@ -66,7 +67,6 @@ export const WOODS_ID = "3885_1";
 export const EROSION_ID = "388_erosion";
 const POISON_ID = "388_poison";
 const TAG = "betting-388:";
-const DEF_CONSTANT = 300;
 
 const burntDef = () => markDef({ id: BURNT_ID, name: "叶烬", category: StatusCategory.DEBUFF_STATE, dispellable: true, removable: true, durationPolicy: "GLOBAL",
   desc: "【减益、状态】回合开始前受到施加者攻击10%间接伤害。每层附加3级中毒并提升受到的间接伤害10%，降低10%攻击与防御，回合结束后减少1层，上限5层。（betting: 层数衰减由 betting-momiji.ts 执行）" }, StatusBook);
@@ -158,7 +158,7 @@ export function leafBladeHook(x: any): { kind: string; run: (battle: any, self: 
     run: async (battle, self, hurt, primary) => {
       const inWoods = woodsStacks(self) > 0;
       const ratio = inWoods ? MOMIJI.bladeRatio : Number(x.damage?.[0]?.ratioMax ?? x.damage?.[0]?.ratio ?? 125);
-      let cur: Entity | null = primary?.alive && primary.teamId !== self.teamId ? primary : (aliveEnemies(battle, self)[0] ?? null);
+      let cur: Entity | null = primary?.alive && isVictim(self, primary) ? primary : (aliveEnemies(battle, self)[0] ?? null);
       const strikes = inWoods ? 1 + MOMIJI.bladeBounces : 1;
       for (let h = 0; h < strikes && cur; h++) {
         const victim: Entity = cur;
@@ -210,14 +210,6 @@ export function momijiAfterCast(battle: any, self: Entity, x: any): boolean {
 
 // ───────────────────────── handlers ─────────────────────────
 
-function recomputeDefense(res: any, def: number): void {
-  const old = Number(res.defenseMultiplier);
-  if (!(old > 0)) return;
-  const next = DEF_CONSTANT / (DEF_CONSTANT + Math.max(0, def));
-  res.final *= next / old;
-  res.defenseMultiplier = next;
-}
-
 function onBeforeDamage(battle: any, m: Entity, ctx: any): void {
   const src: Entity | undefined = ctx?.input?.source;
   const dst: Entity | undefined = ctx?.input?.target;
@@ -226,7 +218,7 @@ function onBeforeDamage(battle: any, m: Entity, ctx: any): void {
   const isIndirect = res.type === DamageType.INDIRECT;
   // 林隐 L2: her attacks ignore 200 DEF.
   if (src.id === m.id && woodsStacks(m) > 0 && res.type === DamageType.NORMAL && dst.teamId !== m.teamId) {
-    recomputeDefense(res, dst.prop("def") - MOMIJI.woodsDefIgnore);
+    setCountedDef(ctx, dst.prop("def") - MOMIJI.woodsDefIgnore);
   }
   // 林隐 L4 on herself.
   if (dst.id === m.id && woodsStacks(m) > 0 && !res.ignoresModifiers) {
@@ -257,7 +249,7 @@ function onBurntBeforeDamage(battle: any, ctx: any): void {
   if (!dst || !res || res.type !== DamageType.INDIRECT || res.ignoresModifiers) return;
   const stacks = burntStacks(dst);
   if (!(stacks > 0)) return;
-  recomputeDefense(res, dst.prop("def") - MOMIJI.poisonDef * stacks);
+  setCountedDef(ctx, dst.prop("def") - MOMIJI.poisonDef * stacks);
   res.final *= 1 + MOMIJI.indirectPerStack * stacks;
 }
 
@@ -313,7 +305,7 @@ export function installMomiji(battle: any, entities: Entity[]): Array<{ entityId
   }
   if (!units.length) return out;
   // Statuses that outlive Momiji: global handlers.
-  ensureGlobalHandler(battle, "betting:388:burnt-dmg", EV.BEFORE_DAMAGE, (ctx: any) => onBurntBeforeDamage(battle, ctx));
+  registerPierce(battle, "betting:388:burnt-dmg", (ctx: any) => onBurntBeforeDamage(battle, ctx));
   ensureGlobalHandler(battle, "betting:388:tick", EV.TURN_START, async (ctx: any) => {
     const v: Entity | undefined = ctx?.actor;
     if (!v?.alive) return;

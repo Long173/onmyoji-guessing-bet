@@ -193,7 +193,7 @@ export class Battle {
      */
     this.bus.ownerActive = (id: number) => { const e = this.entity(id); return e ? e.alive : true; };
     this.bus.suppressProvider = (id: number) => {
-      const e = this.teams[0].members.find(m => m.id === id) ?? this.teams[1].members.find(m => m.id === id) ?? null;
+      const e = this.entity(id);   // summons included: a seal on a summon stops its own handlers too
       const defs = e?.statusDefs?.() ?? [];
       return { passive: hasSuppression(defs, "PASSIVE"), soul: hasSuppression(defs, "SOUL") };
     };
@@ -663,8 +663,11 @@ export class Battle {
       // ★ 第 191 轮：命名取整点（此前是散落的 Math.round —— 与 GameMath.roundAt 逐位等价，但可枚举可替换）
       inherited[inh.prop] = GameMath.roundAt((owner.base[inh.prop] ?? 0) * inh.ratio, "SUMMON_INHERIT_STAT");
     }
-    const id = 900 + owner.teamId * 50 + team.summons.length + 1;
-    const e = new Entity(id, spec.name, owner.teamId, {
+    // removeSummon splices team.summons, so the length-based id can still belong to a living summon: take the next free one.
+    let id = 900 + owner.teamId * 50 + team.summons.length + 1;
+    while (this.teams.some(t => t.summons.some(s => s.id === id))) id++;
+    // The side it stands on, not its summoner's: a cross-team summon (Thunder Tomb) is an enemy of its summoner.
+    const e = new Entity(id, spec.name, opts.teamId ?? owner.teamId, {
       atk: spec.inheritInitialStats ? (owner.base.atk ?? 0) : (inherited.atk ?? 0),
       hp: Math.max(1, GameMath.roundAt(hpBase, "SUMMON_HP")),
       def: spec.inheritInitialStats ? (owner.base.def ?? 0) : (inherited.def ?? 0),
@@ -1059,7 +1062,10 @@ export class Battle {
     const f = TurnFlags[type];
     const other = this.teams[actor.teamId === 0 ? 1 : 0];
     this.bus.actorTeam = actor.teamId;
+    const aliveOnEntry = actor.alive;
     if (f.triggersTurnStart) await this.bus.dispatch(EV.TURN_START, { actor, type }, actor.id, actor.teamId, id => this.teamOf(id));
+    // Defeated by its own turn-start effects (damage over time, marks): the turn still ends normally, but no action.
+    const diedAtTurnStart = aliveOnEntry && !actor.alive;
     /**
      * ★★★ 第 131 轮：**"目标下回合开始前至多触发1次"的窗口在这里重新开始**。
      *   替友方拦死（kernel/ally-guard.ts）的次数上限是**按目标的回合窗口**算的：
@@ -1130,11 +1136,11 @@ export class Battle {
       }
     }
     const statusDefs = actor.statusDefs();
-    const prevented = isActionPrevented(statusDefs);
+    const prevented = diedAtTurnStart || isActionPrevented(statusDefs);
     const canCast = canCastSkill(statusDefs);
     const forced = statusDefs.find((d: any) => d.forcesBasicAttack) ?? null;
     if (prevented) {
-      const by = statusDefs.filter((d: any) => d.preventsAction).map((d: any) => d.id);
+      const by = diedAtTurnStart ? ["defeated"] : statusDefs.filter((d: any) => d.preventsAction).map((d: any) => d.id);
       this.trace.push({ t: "ACTION_PREVENTED", actor: actor.id, by });
       this.turnLog.push({ turn: this.turn, actorId: actor.id, type, note: "ACTION_PREVENTED:" + by.join("/") });
     }
@@ -1165,7 +1171,8 @@ export class Battle {
           : (actor.skills.filter((s: any) => s.selectable !== false)[0] ?? null);
       }
     }
-    if (ctx.skill) {
+    // SKILL_SELECT handlers may have forced a skill on a unit that was already defeated: it still does not act.
+    if (ctx.skill && !diedAtTurnStart) {
       if (!ctx.target) {
         const enemies = this.enemiesOf(actor.teamId);
         ctx.target = ctx.skill.pickTarget ? ctx.skill.pickTarget(this, actor, enemies) : enemies[0] ?? null;

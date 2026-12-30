@@ -51,7 +51,7 @@ Betting rounds are simulated in **MAX mode** (`setSkillLevelMode("MAX")`, the de
 - **Crit resistance** (e.g. Suzuhikohime's Undying Flame).
 - **Max-HP scale ×2.42**: in betting rounds each unit's real max HP is about 2.42× the Lineup HP, while per-hit damage
   matches the formula. This was measured from replays: Suzuhikohime's 13% HP cost, Garuda's 10% max-HP heal.
-- **Hand-written kits** for about 60 shikigami (`battle-lab/compile/betting-*.ts`) and betting-only souls.
+- **Hand-written kits** for 208 shikigami (207 of the 236 in the betting pool) (`battle-lab/compile/betting-*.ts`) and betting-only souls.
   Generic passives are off on this path, so every kit whose mechanics live in passives is written and tested by hand.
 - **User-confirmed AI behaviour** (`matches/observed-behaviour.json`) takes precedence over the old wiki AI table.
 
@@ -104,8 +104,8 @@ Five views share one engine and one contract. Pages and stores never import the 
 
 **The win rates are experimental. Do not treat them as betting advice.**
 
-Recorded betting rounds and their real results are in `matches/` (16 rounds so far, all with results). The model
-called 11 of the 14 clear-cut ones right. The remaining misses are mostly teams that win by sustain. Any shikigami without a
+Recorded betting rounds and their real results are in `matches/` (16 rounds with a known result). With the current
+kits the side the model favours won 11 of those 16 (200 battles each). Any shikigami without a
 hand-written kit runs with an incomplete kit, and the unit tiles mark it (○ / ◐).
 
 ---

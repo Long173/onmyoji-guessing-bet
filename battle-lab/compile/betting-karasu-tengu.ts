@@ -31,7 +31,7 @@ import { DamageType, EV, TurnType } from "../kernel/types.ts";
 import { isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import { bettingActive, isSummonUnit, skillById, registerOwnerHandler, shiftBar, controlsOn, noteValue, setNote,
-  untargetableInBetting } from "./betting-shared.ts";
+  untargetableInBetting, isVictim } from "./betting-shared.ts";
 
 export const KARASU = Object.freeze({ thrustRatio: 100, danceRatio: 143, challenge: 0.5, barPull: 0.05, cleanseChance: 1,
   bonusPer: 0.2, bonusCap: 1 });
@@ -90,7 +90,7 @@ function thrust(x: any): Hook {
   return {
     kind: "KARASU218_THRUST",
     run: async (battle, k, hurt, primary) => {
-      const v = primary?.alive && primary.teamId !== k.teamId ? primary : (battle.enemiesOf(k.teamId) as Entity[]).find(e => e.alive);
+      const v = primary?.alive && isVictim(k, primary) ? primary : (battle.enemiesOf(k.teamId) as Entity[]).find(e => e.alive);
       if (!v) return;
       if (!hurt.includes(v)) hurt.push(v);
       await hitOnce(battle, k, v, Number(x.damage?.[0]?.ratioMax ?? KARASU.thrustRatio) / 100, 1, "HIT:" + name + "#1");

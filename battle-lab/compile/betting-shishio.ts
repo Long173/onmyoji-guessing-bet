@@ -19,8 +19,9 @@ import { DamageType, EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, stacksOn,
-  setStackedStatus, shiftBar, isControlDef, applyContested,
+  setStackedStatus, shiftBar, isControlDef, applyContested, isVictim
 } from "./betting-shared.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const SHISHIO = Object.freeze({ lifeCap: 3, barOnEnemyOnibi: 0.2, push: 0.4, stunP: 1, reflectL1: 0.1, repeatCut: 0.4 });
 export const LIFE_ID = "2592_1";
@@ -62,7 +63,7 @@ export function antlerHook(x: any): Hook | null {
   return {
     kind: "ANTLER_CHARGE",
     run: async (battle, self, hurt, primary) => {
-      const t = primary?.alive && primary.teamId !== self.teamId ? primary : aliveEnemies(battle, self)[0];
+      const t = primary?.alive && isVictim(self, primary) ? primary : aliveEnemies(battle, self)[0];
       if (!t) return;
       const stacks = lifeStacks(self);
       const seen = new Map<number, number>();
@@ -88,7 +89,7 @@ export function antlerHook(x: any): Hook | null {
         const pool = aliveEnemies(battle, self);
         if (!pool.length) break;
         battle.rng.expect("shishio259_extra#" + (i + 1));
-        await strike(battle.rng.pick(pool) ?? pool[0], "HIT:" + x.name + "#" + (i + 2));
+        await strike(randomHitTarget(battle, self, battle.rng.pick(pool) ?? pool[0]), "HIT:" + x.name + "#" + (i + 2));
       }
     },
   };

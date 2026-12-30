@@ -5,7 +5,10 @@
 // tips_7 先机 / tips_11; data/kb/ai.json; data/kb/en-text.json (Global). Before this module 神赐良缘 only healed 9% (no
 // damage buff, no 庇护, no 缘 scaling) and the passive 绯色花月 never ran (generic passives are off).
 //   绯色花月 (347_02, passive) · 唯一. Before another ally's turn: one of 4 random bonds; equal to the bond of the other
-//        ally who acted before ⇒ +1 onibi and +1 缘 (cap 7); different ⇒ she gets 再续前缘 (one mark).
+//        ally who acted before ⇒ +1 onibi and +1 缘 (cap 7); different ⇒ she gets 1 生气了 (cap 5).
+//        Awakened (vdlonmyoji 3472 awake; the local KB lacks it): at 5 生气了 the next bond is guaranteed to succeed and
+//        the stacks are used up. vdlonmyoji is followed on what a failure gives: the KB links it to 34726_1, whose name
+//        there (再续前缘, an extra turn) would hand her an extra turn on 3 bonds out of 4.
 //   缘 (3470_1)        · per stack, 神赐良缘 gives +5% damage and +1% max-HP heal more.
 //   再续前缘 (34726_1)  · after her turn ends: 1 new turn in which her skills cost 3 onibi less; consumed.
 //   神赐良缘 (347_03, 2) · 庇护 on the target (KB AI: highest crit damage ally); every non-summon ally: damage +40%
@@ -28,15 +31,18 @@ import { inOwnTurn } from "./betting-scope.ts";
 
 export const ENMU347 = Object.freeze({
   bonds: 4, bondCap: 7, dmg: 0.4, dmgPerBond: 0.05, heal: 0.09, healPerBond: 0.01, overShield: 0.5, spd: 30,
-  sustain: 2, renewCostCut: 3,
+  sustain: 2, renewCostCut: 3, angerCap: 5,
 });
 export const BOND_ID = "3470_1";
 export const RENEW_ID = "34726_1";
+export const ANGER_ID = "347_anger";
 const SHELTER_ID = "347_shelter", DMG_ID = "347_dmg", SPD_ID = "347_spd";
 const N_LAST = "enmu347:lastBond=", N_RENEW_PENDING = "enmu347:renewPending", N_RENEW_ACTIVE = "enmu347:renewActive";
 
 const bondDef = () => markDef({ id: BOND_ID, name: "缘", category: StatusCategory.COMMON_MARK, durationPolicy: "GLOBAL",
   desc: "【通用、印记】上限7层，每层缘使施放神赐良缘时，额外提升友方全体5%的伤害和治疗生命上限1%的生命值。" }, StatusBook);
+const angerDef = () => markDef({ id: ANGER_ID, name: "生气了", category: StatusCategory.COMMON_MARK, durationPolicy: "GLOBAL",
+  desc: "绯色花月：结缘失败时获得1层，积累至5层时，使友方下次结缘必定成功。" }, StatusBook);
 export const renewDef = () => markDef({ id: RENEW_ID, name: "再续前缘", category: StatusCategory.COMMON_MARK, durationPolicy: "GLOBAL",
   desc: "【通用、印记】回合结束后，获得1个新的回合，且施放技能消耗鬼火减少3点。" }, StatusBook);
 const shelterDef = () => markDef({ id: SHELTER_ID, name: "庇护", category: StatusCategory.BUFF_MARK, durationPolicy: "SOURCE_TURN",
@@ -48,6 +54,7 @@ const spdDef = () => markDef({ id: SPD_ID, name: "神赐良缘·速度", categor
 
 export const isEnmu347 = (e: Entity): boolean => !isSummonUnit(e) && !!skillById(e, "347_02") && !!skillById(e, "347_03");
 export const bondsOf = (e: Entity): number => stacksOn(e, BOND_ID);
+export const angerOf = (e: Entity): number => stacksOn(e, ANGER_ID);
 const allies = (battle: any, e: Entity): Entity[] => (battle.teams[e.teamId].members as Entity[]).filter(m => m.alive && !isSummonUnit(m));
 const enmuOfTeam = (battle: any, teamId: number): Entity | null =>
   (battle.teams[teamId]?.members ?? []).find((m: Entity) => isEnmu347(m) && m.alive) ?? null;
@@ -63,9 +70,14 @@ function addMark(battle: any, src: Entity, dst: Entity, def: any, duration: numb
 
 /** 绯色花月 before another ally's turn. */
 function scarletMoon(battle: any, e: Entity, a: Entity): void {
-  battle.rng.expect("enmu347_bond");
-  const bond = battle.rng.int(0, ENMU347.bonds - 1);
   const last = noteValue(e, N_LAST);
+  const guaranteed = last !== null && angerOf(e) >= ENMU347.angerCap;   // 生气了 ×5: this bond succeeds
+  if (!guaranteed) battle.rng.expect("enmu347_bond");
+  const bond = guaranteed ? Number(last) : battle.rng.int(0, ENMU347.bonds - 1);
+  if (guaranteed) {
+    setStackedStatus(e, angerDef(), 0, ENMU347.angerCap, e.id, []);
+    battle.trace.push({ t: "STACKS_CONSUMED", id: e.id, status: ANGER_ID, name: "生气了", from: ENMU347.angerCap, to: 0, reason: "GUARANTEED_BOND", skill: "绯色花月" });
+  }
   setNote(e, N_LAST, bond);
   battle.trace.push({ t: "SUBSKILL", actor: e.id, skill: "绯色花月", form: "缘结#" + (bond + 1), target: a.id, previous: last });
   if (last === null) return;
@@ -73,9 +85,10 @@ function scarletMoon(battle: any, e: Entity, a: Entity): void {
     gainOrbs(battle, e, e.teamId, 1, "绯色花月");
     const after = setStackedStatus(e, bondDef(), bondsOf(e) + 1, ENMU347.bondCap, e.id, []);
     battle.trace.push({ t: "STATUS_APPLY", src: e.id, dst: e.id, status: BOND_ID, name: "缘", category: StatusCategory.COMMON_MARK, duration: PERSIST, ref: BOND_ID, known: true, stacks: after, threshold: ENMU347.bondCap, skill: "绯色花月" });
-  } else if (!e.statuses.some(s => s.def.id === RENEW_ID)) {
-    addMark(battle, e, e, renewDef(), PERSIST, "绯色花月");
+    return;
   }
+  const anger = setStackedStatus(e, angerDef(), angerOf(e) + 1, ENMU347.angerCap, e.id, []);
+  battle.trace.push({ t: "STATUS_APPLY", src: e.id, dst: e.id, status: ANGER_ID, name: "生气了", category: StatusCategory.COMMON_MARK, duration: PERSIST, ref: ANGER_ID, known: true, stacks: anger, threshold: ENMU347.angerCap, skill: "绯色花月" });
 }
 
 async function divineMatch(battle: any, e: Entity, target: Entity | null): Promise<void> {
@@ -165,7 +178,7 @@ export const KIT: BettingKit = {
     for (const e of units) {
       battles.set(e, battle);
       registerOwnerHandler(battle, "betting:347:moon:" + e.id, e.id, EV.TURN_START, (ctx: any) => onTurnStart(battle, e, ctx), "ALL");
-      out.push({ entityId: e.id, mechanic: "绯色花月 (random bonds: +1 onibi / 缘, or 再续前缘 extra turn at −3 cost) · 神赐良缘 (庇护, +40% damage, 9% heal, 缘 riders) · 先机 庇护 · KB AI" });
+      out.push({ entityId: e.id, mechanic: "绯色花月 (random bonds: +1 onibi / 缘, or 再续前缘 extra turn at −3 cost; 5 failures ⇒ guaranteed bond) · 神赐良缘 (庇护, +40% damage, 9% heal, 缘 riders) · 先机 庇护 · KB AI" });
     }
     ensureGlobalHandler(battle, "betting:347:renew", EV.TURN_END, (ctx: any) => onTurnEnd(battle, ctx));
     ensureGlobalHandler(battle, "betting:347:start", EV.BATTLE_START, () => {

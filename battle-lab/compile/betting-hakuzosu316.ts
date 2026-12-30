@@ -20,6 +20,9 @@
 //        L5: permanently +60 SPD / +60% effect RES, -10 SPD / -10% RES per ally holding his Guard (live count).
 //   梦山狐影 Dream Mountain Fox Shadow (316_03, 3 onibi) · opens the Fox Shadow barrier for 2 turns (L5; counted on his own
 //        turns, the casting turn excluded): any ally taking single-target damage or indirect damage takes 50% (L4) less.
+//        Awakened (vdlonmyoji 3163 awake; tips_19 names it, the KB skill text lacks it): at the start of every turn (either
+//        side) the ally with the lowest HP ratio is selected; while he is able to act he takes all damage dealt to it
+//        during that turn in its place. Works without the barrier.
 //        Compiled barrier removed (field: null); the barrier is opened in afterCast (an onibi-short fallback opens none).
 //   AI   · KB row 316 compiled correctly (barrier condition answered by the engine field, checked in AI_DECISION rows), kept.
 // Readings (unverified — listed in the coverage note):
@@ -34,18 +37,25 @@
 //     indirect damage always counts; FIXED / form-destroy damage (no modifiers) is not cut.
 //   · Barrier "存在2回合" counted on his own turn ends after the casting turn (AI recasts on the 3rd turn); his death
 //     closes the barrier and removes his Guards (as Inari Miketsu's barrier).
+//   · Substitution: the lowest OTHER ally, he never counts himself (user ruling 2026-12-24); no summons, ties = lineup order;
+//     "able to act" is read at each hit; a passive (sealed by passive suppression). The moved damage is the amount
+//     computed on the ally (after the barrier cut, before its Guard), dealt to him as fixed damage from the same source
+//     (as Komatsumaru / Amezaiku); all types incl. indirect ("所有伤害"), except form-destroy, already shared damage
+//     and damage on an Isolated unit (tips_19). Debuffs / controls of the attack stay on the ally.
 //   · L5 bonus counts the allies holding HIS Guard; it is off while his passive is sealed.
 import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV, StatusCategory, TurnType } from "../kernel/types.ts";
-import { StatusBook } from "../kernel/status.ts";
+import { StatusBook, isActionPrevented } from "../kernel/status.ts";
+import { dealDamage } from "../kernel/damage.ts";
 import { createField, clearField, fieldsOf } from "../kernel/field.ts";
 import type { FieldState } from "../kernel/field.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, noteValue, setNote,
-  applyContested, setStackedStatus, stacksOn, controlsOn, passiveSuppressed, untargetableInBetting, PERSIST,
+  applyContested, setStackedStatus, stacksOn, controlsOn, passiveSuppressed, untargetableInBetting, PERSIST, isVictim
 } from "./betting-shared.ts";
 import { installTurnTracker, inOwnTurn, isAoeHit } from "./betting-scope.ts";
+import { isShareDamage, SHARE_TAG } from "./betting-amezaiku.ts";
 
 export const HAKUZOSU = Object.freeze({
   basicRatio: 125, flameChance: 1, flameTurns: 1, flameAtkDown: 0.1,
@@ -56,7 +66,7 @@ export const HAKUZOSU = Object.freeze({
 });
 export const BARRIER_NAME = "狐影结界";
 export const FLAME_ID = "bet:3161_1", GUARD_ID = "bet:3162_1", CRIT_DOWN_ID = "bet:316_critDown", VOW_ID = "bet:316_vow";
-const N_POOL = "316:guardPool=";
+const N_POOL = "316:guardPool=", N_COVER = "316:cover=";
 
 const flameDef = () => markDef({ id: FLAME_ID, name: "残炎", category: StatusCategory.DEBUFF_STATE, durationPolicy: "TARGET_TURN",
   dispellable: true, removable: true, desc: "【减益、状态】降低-10%攻击。" }, StatusBook);
@@ -103,7 +113,7 @@ function damageHook(x: any): Hook | null {
   return {
     kind: "HAKUZOSU_BASIC",
     run: async (battle, h, hurt, primary) => {
-      const v = primary?.alive && primary.teamId !== h.teamId ? primary
+      const v = primary?.alive && isVictim(h, primary) ? primary
         : (battle.enemiesOf(h.teamId) as Entity[]).find(e => e.alive && !untargetableInBetting(e));
       if (!v) return;
       if (!hurt.includes(v)) hurt.push(v);
@@ -249,6 +259,34 @@ function barrierCut(battle: any, ctx: any): void {
   battle.trace.push({ t: "FIELD_DAMAGE_CUT", name: BARRIER_NAME, dst: dst.id, src: src?.id ?? null, before: Math.round(before), after: Math.round(res.final), cut: HAKUZOSU.barrierCut });
 }
 
+/** Start of any turn: the other living non-summon ally with the lowest HP ratio is selected. */
+export function selectCover(battle: any, h: Entity): void {
+  const pool = (battle.teams[h.teamId].members as Entity[]).filter(m => m.alive && m.id !== h.id && !isSummonUnit(m));
+  const ratio = (m: Entity): number => m.hp / Math.max(1, m.maxHp);
+  const low = pool.length ? pool.reduce((a, b) => (ratio(b) < ratio(a) ? b : a)) : null;
+  setNote(h, N_COVER, low ? low.id : null);
+}
+/** Id of the ally he covers this turn, or null. */
+export const coveredBy = (h: Entity): number | null => {
+  const v = noteValue(h, N_COVER);
+  return v === null ? null : Number(v);
+};
+
+/** He takes the whole pending damage of the selected ally in its place. */
+async function takeOver(battle: any, ctx: any): Promise<void> {
+  const res = ctx.result, dst: Entity = ctx.input.target, src: Entity | undefined = ctx.input.source;
+  if (!src || !(res.final > 0) || res.type === DamageType.FORM_DESTROY || isShareDamage(ctx)) return;
+  // The kernel clears canBeShared for indirect damage (sharing only); on any other type a kit marked it Isolated.
+  if ((res.canBeShared === false && res.type !== DamageType.INDIRECT) || dst.statuses.some(s => s.def.name === "孤立")) return;
+  const h = (battle.teams[dst.teamId].members as Entity[]).find(m => m.alive && m.id !== dst.id && isHakuzosu(m)
+    && coveredBy(m) === dst.id && !isActionPrevented(m.statusDefs()) && !passiveSuppressed(m));
+  if (!h) return;
+  const moved = res.final;
+  res.final = 0;
+  battle.trace.push({ t: "DAMAGE_SHARED", src: src.id, from: dst.id, to: h.id, ratio: 1, amount: Math.round(moved), skill: "梦山狐影" });
+  await dealDamage(battle, { source: src, target: h, base: moved, rate: 1, type: DamageType.FIXED, skillTag: SHARE_TAG + "梦山狐影", noSoul: true });
+}
+
 async function afterCast(battle: any, h: Entity, x: any): Promise<boolean> {
   if (!bettingActive() || x?.id !== "316_03" || !isHakuzosu(h)) return false;
   if (h.alive) openBarrier(battle, h);
@@ -265,9 +303,10 @@ function install(battle: any, entities: Entity[]): Installed {
   flameDef(); guardDef(); critDownDef(); vowDef();
   installTurnTracker(battle);
   const s = stateOf(battle);
-  ensureGlobalHandler(battle, "betting:316:before-damage", EV.BEFORE_DAMAGE, (ctx: any) => {
-    if (!ctx?.result || !ctx?.input?.target) return;
+  ensureGlobalHandler(battle, "betting:316:before-damage", EV.BEFORE_DAMAGE, async (ctx: any) => {
+    if (!ctx?.result || !ctx?.input?.target || ctx.cancelled) return;
     barrierCut(battle, ctx);
+    await takeOver(battle, ctx);
     absorb(battle, ctx);
   });
   // His death closes his barrier and ends his Guards (global: a dead owner's own handlers are skipped).
@@ -290,6 +329,9 @@ function install(battle: any, entities: Entity[]): Installed {
     registerOwnerHandler(battle, tag + "barrier-tick:" + h.id, h.id, EV.TURN_END, (ctx: any) => {
       if (ctx?.actor?.id === h.id && turnAction(ctx)) tickBarrier(battle, h);
     }, "SELF", { passive: false });
+    registerOwnerHandler(battle, tag + "cover:" + h.id, h.id, EV.TURN_START, (ctx: any) => {
+      if (turnAction(ctx)) selectCover(battle, h);
+    }, "ALL", { passive: false });   // the seal is checked at each hit (takeOver)
     // Vow of Protection: tips_11 unique effect — only the first Hakuzosu of a team runs it.
     if (s.owners.some(o => o.id === h.id)) { out.push({ entityId: h.id, mechanic: "already installed" }); continue; }
     if (s.owners.some(o => o.teamId === h.teamId)) {
@@ -304,7 +346,7 @@ function install(battle: any, entities: Entity[]): Installed {
       if (ctx?.actor?.id === h.id && turnAction(ctx)) clearGuards(battle, h, "EXPIRED");
     }, "SELF", { passive: false });
     refreshVow(battle, h);
-    out.push({ entityId: h.id, mechanic: "Flame Shadow 125% + 100% Residual Flame (ATK -10%) · Vow of Protection: Guards (40% absorb, pool 10% of his max HP) on the other allies from his turn end to his next turn start, broken => counter 10% max HP + Crit -30%; L5 +60 SPD / +60% RES -10 per Guard · Fox Shadow barrier 2 own turns: single-target / indirect damage -50%" });
+    out.push({ entityId: h.id, mechanic: "Flame Shadow 125% + 100% Residual Flame (ATK -10%) · Vow of Protection: Guards (40% absorb, pool 10% of his max HP) on the other allies from his turn end to his next turn start, broken => counter 10% max HP + Crit -30%; L5 +60 SPD / +60% RES -10 per Guard · Fox Shadow barrier 2 own turns: single-target / indirect damage -50% · each turn he takes all damage of the lowest-HP% ally in its place while able to act" });
   }
   return out;
 }

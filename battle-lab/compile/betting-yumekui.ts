@@ -27,7 +27,7 @@
 import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV } from "../kernel/types.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
-import { bettingActive, isSummonUnit, skillById, ensureGlobalHandler, registerOwnerHandler, applyContested, passiveSuppressed } from "./betting-shared.ts";
+import { bettingActive, isSummonUnit, skillById, ensureGlobalHandler, registerOwnerHandler, applyContested, passiveSuppressed, isVictim } from "./betting-shared.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 
 export const YUMEKUI = Object.freeze({ basicRatio: 100, basicSleep: 0.2, ultSleep: 0.5, healRatio: 0.05 });
@@ -60,7 +60,7 @@ function lullHook(x: any): Hook | null {
   return {
     kind: "LULL_TO_SLEEP",
     run: async (battle, y, hurt, primary) => {
-      const t = primary?.alive && primary.teamId !== y.teamId ? primary : aliveEnemies(battle, y)[0];
+      const t = primary?.alive && isVictim(y, primary) ? primary : aliveEnemies(battle, y)[0];
       if (!t) return;
       hurt.push(t);
       await battle.withinResolution({ id: "HIT:" + x.name + "#1", type: "HIT" }, async () => {

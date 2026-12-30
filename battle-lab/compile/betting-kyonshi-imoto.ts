@@ -44,7 +44,7 @@ import { healTarget } from "../kernel/damage.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, noteValue, setNote,
-  passiveSuppressed, setStackedStatus, stacksOn, targetableFoes, entityById, PERSIST,
+  passiveSuppressed, setStackedStatus, stacksOn, targetableFoes, entityById, PERSIST, isVictim
 } from "./betting-shared.ts";
 
 export const KYONSHI_IMOTO = Object.freeze({
@@ -96,7 +96,9 @@ function dispelRandomBuff(battle: any, d: Entity, v: Entity): void {
   if (!pool.length) return;
   battle.rng.expect("kyonshi226:dispel");
   const st = pool.length === 1 ? pool[0] : battle.rng.pick(pool);
-  if (v.dispel(st.def.id)) battle.trace.push({ t: "DISPEL", src: d.id, dst: v.id, status: st.def.id, name: st.def.name, skill: "汪汪出击", clause: "番茄对敌方造成伤害时，驱散其随机1个增益状态" });
+  if (!v.dispel(st.def.id)) return;
+  battle.trace.push({ t: "DISPEL", src: d.id, dst: v.id, status: st.def.id, name: st.def.name, skill: "汪汪出击", clause: "番茄对敌方造成伤害时，驱散其随机1个增益状态" });
+  battle.queueEvent(EV.STATUS_REMOVE, { battle, entity: v, status: st.def.id, name: st.def.name, by: "DISPEL", side: "ENEMY", what: "BUFF", src: d.id, skill: "汪汪出击" }, v.id, v.teamId);
 }
 
 /** One Tomato hit of `ratio`% of its ATK on `v`, then the L3 dispel. */
@@ -140,7 +142,7 @@ export async function followMyLead(battle: any, k: Entity, d: Entity, target: En
     { prop: "spd", value: KYONSHI_IMOTO.growSpd, mode: "FIXED" },
   ]);
   battle.trace.push({ t: "STATUS_APPLY", src: k.id, dst: d.id, status: GROW_ID, name: "快快长大", category: StatusCategory.BUFF_MARK, stacks: n, duration: PERSIST, ref: "buff_2266_1", known: true, skill: "跟我学" });
-  const designated = target?.alive && target.teamId !== k.teamId && target.caps.canBeTargeted !== false ? target : lowestRatioFoe(battle, k);
+  const designated = target?.alive && isVictim(k, target) && target.caps.canBeTargeted !== false ? target : lowestRatioFoe(battle, k);
   await tomatoHit(battle, d, designated, KYONSHI_IMOTO.followRatio, "跟我学", "跟我学：番茄攻击指定敌方目标");
   await tomatoHit(battle, d, lowestRatioFoe(battle, d), KYONSHI_IMOTO.followRatio, "跟我学", "跟我学：番茄攻击生命比例最低的敌方目标");
 }
@@ -151,7 +153,7 @@ export async function followMyLead(battle: any, k: Entity, d: Entity, target: En
 function damageHook(x: any): Hook | null {
   if (!bettingActive() || x?.id !== "226_01") return null;
   return { kind: "KYONSHI_IMOTO_BASIC", run: async (battle, k, hurt, primary) => {
-    const v = primary?.alive && primary.teamId !== k.teamId ? primary : lowestRatioFoe(battle, k);
+    const v = primary?.alive && isVictim(k, primary) ? primary : lowestRatioFoe(battle, k);
     if (!v) return;
     const d0 = x.damage?.[0];
     const ratio = Number(d0?.ratioMax ?? d0?.ratio ?? KYONSHI_IMOTO.basicRatio) / 100;

@@ -5,9 +5,8 @@
 //   流派 (575_02, passive) · casting 封阳刀法 switches to 霁雪 (Cold Snow), casting 望月星河 to 晴空 (Clear Sky).
 //                         In any style: 50% damage reduction. L2: 庇护 at battle start and after every switch
 //                         (blocks the control effects / banishment of one skill; consumed). L5: a switch during
-//                         his own turn gives +100% action bar, "每回目限1次" = once per ROUND (回目), not per turn:
-//                         the round is the betting referee round (kernel/environment.ts, env.round; HYPOTHESIS:
-//                         回目 = referee round). Without a referee policy it falls back to once per turn.
+//                         his own turn gives +100% action bar, "每回目限1次" = once per battle: a duel is a single
+//                         回目 (user, 2026-12-24).
 //                         Match-6 replay: one bonus at the start (plain 望月星河 → 艳阳 at once), then 艳阳 every
 //                         turn (5 casts); the per-turn reading let him chain basic ↔ ult switches (9.7 casts).
 //                         Style switches only on casts in his own turn (邀战 / pseudo-turn basics do not switch;
@@ -26,7 +25,7 @@ import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import type { StatusDef } from "../kernel/status.ts";
-import { bettingActive, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, shiftBar, applyContested } from "./betting-shared.ts";
+import { bettingActive, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, shiftBar, applyContested, isVictim } from "./betting-shared.ts";
 import { inOwnTurn } from "./betting-scope.ts";
 
 export const FENGYANG = Object.freeze({
@@ -119,7 +118,7 @@ export function fengyangDamageHook(x: any): Hook | null {
     kind: "FENGYANG_STYLE",
     run: async (battle, self, hurt, primary) => {
       const style = isFengyang575(self) ? styleOf(self) : "NONE";
-      const t = primary?.alive && primary.teamId !== self.teamId ? primary : aliveEnemies(battle, self)[0];
+      const t = primary?.alive && isVictim(self, primary) ? primary : aliveEnemies(battle, self)[0];
       if (x.id === "575_01") {
         if (!t) return;
         if (style === "NONE") { await strike(battle, self, t, Number(x.damage?.[0]?.ratioMax ?? 125), "HIT:" + x.name + "#1", hurt); return; }
@@ -151,11 +150,6 @@ async function applyWanted(battle: any, f: Entity, ids: Set<number>): Promise<vo
   }
 }
 
-/** "每回目限1次": the referee round when the betting endgame runs referee rounds, otherwise the turn. */
-function roundKey(battle: any): string {
-  return battle?.policies?.endgame?.mode === "REFEREE_ROUNDS" ? "r" + Number(battle.environment?.round ?? 0) : String(battle.turn ?? 0);
-}
-
 /** After 封阳刀法 / 望月星河: 通缉 on the enemies hit, style switch, 庇护, L5 bar. */
 export async function fengyangAfterCast(battle: any, self: Entity, x: any): Promise<boolean> {
   if (!bettingActive() || (x?.id !== "575_01" && x?.id !== "575_03") || !isFengyang575(self)) return false;
@@ -168,9 +162,8 @@ export async function fengyangAfterCast(battle: any, self: Entity, x: any): Prom
   const own = inOwnTurn(battle, self);
   if (!self.alive || !own || !setStyle(battle, self, x.id === "575_01" ? "SNOW" : "SKY")) return true;
   grantShelter(battle, self, 2, "STYLE_SWITCH");
-  const key = roundKey(battle);
-  if (own && noteValue(self, "fengyang575:bar=") !== key) {
-    setNote(self, "fengyang575:bar=", key);
+  if (noteValue(self, "fengyang575:bar=") === null) {
+    setNote(self, "fengyang575:bar=", "used");
     shiftBar(battle, self, FENGYANG.switchBar, "龙韬豹略");
   }
   return true;

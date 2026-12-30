@@ -1,7 +1,7 @@
 // compile/betting-suzuhiko.ts — 铃彦姬 (SSR 376, Global "Suzuhikohime") at max skill level. MAX mode only.
 //
-// Sources: data/kb/shikigami.json 376_01..376_03, buff 3761_1 神火, tips_20 恢复; fandom "Suzuhiko Hime/Main"
-// (心火永明 / Undying Flame is only on the wiki).
+// Sources: data/kb/shikigami.json 376_01..376_03, buff 3761_1 神火, tips_20 恢复; vdlonmyoji hero/376.json (user-trusted):
+// 3764 心火永明 (Undying Flame, not in the KB) and the awakened 铃焰灼心 (神火 damage ignores enemy souls).
 //   五山火祭 (376_03, 0 onibi) · 72% to all enemies, then repeatedly: pay 13% of max HP (L4) and 1 onibi — or 1
 //       愿力 (Wish Power, betting-inaba.ts pool) — for another 43% to all enemies, until HP < 50% or no onibi /
 //       Wish Power is left. Killing a non-summon enemy restores her HP to max (once per turn). L5: a cast that
@@ -11,13 +11,14 @@
 //       she is not controlled / banished, she immediately casts a free 五山火祭 (cooldown 2 of her turns); its damage
 //       ignores enemy souls. L3: at the end of every non-summon ally turn (her own included) she heals 8% max HP.
 //       [Cast]: resets the 神火 cooldown, heals her 40% max HP, recovers (恢复) 12% of her max HP on the others.
-//       L4/L5 (wiki): lethal damage ⇒ 心火永明: buffs / debuffs removed, she stays on the field (1 HP floor) until
+//       L4/L5: lethal damage ⇒ 心火永明: buffs / debuffs removed, she stays on the field (1 HP floor) until
 //       the last non-summon ally falls, immobile, immune to debuffs / banishment, DEF +100% and Crit RES +100%
-//       (other allies: Crit RES and DEF +40%, while she stays in the state), recovers 50% HP on entering and
-//       whenever another non-summon unit dies, shield 120% ATK (2 turns, undispellable, L5). At max HP she
+//       (other non-summon allies: Crit RES and DEF +40%, while she stays in the state), recovers 50% HP on entering and
+//       whenever a non-summon ALLY dies (an enemy's death gives nothing), shield 120% ATK (2 turns, undispellable, L5). At max HP she
 //       returns: 神火 cooldown reset (⇒ 神火 fires at once).
 //       Crit RES = the `critRes` prop read by kernel/damage.ts: attacker crit − critRes, floored at 0 (Global
 //       335_02 L5: "Crit RES, meaning the damage source is treated as having 30% less Crit").
+//       Reading: 神火 is kept through 心火永明 ("永久进入神火状态") although all her statuses and marks are removed.
 //   AI (KB) · HP > 50% → 五山火祭, otherwise 铃焰灼心 (the KB conditions did not compile).
 // Not modelled: "cannot be revived" (no reviver here);
 // "cannot trigger healing / recover / lifesteal while casting" (nothing heals her during her own cast).
@@ -46,7 +47,7 @@ const fireDef = () => markDef({ id: FIRE_ID, name: "神火", category: StatusCat
   desc: "【增益、印记】当自身血量达到生命上限且未处于控制效果和放逐时，立刻施放1次无鬼火消耗的「五山火祭」，该效果冷却2回合。" }, StatusBook);
 const undyingDef = () => markDef({ id: UNDYING_ID, name: "心火永明", category: StatusCategory.COMMON_MARK, durationPolicy: "GLOBAL",
   preventsAction: true, immuneTo: ["DEBUFF", "BANISH"],
-  desc: "心火永明（wiki）：留在场上直到最后一名非召唤物友方阵亡；无法动作，免疫减益与放逐，防御+100%，暴击抵抗+100%；生命回满时复活。" }, StatusBook);
+  desc: "心火永明：留在场上直到最后一名非召唤物友方阵亡；无法动作，免疫减益与放逐，防御+100%，暴击抵抗+100%；生命回满时复活。" }, StatusBook);
 const auraDef = () => markDef({ id: AURA_ID, name: "心火永明·庇佑", category: StatusCategory.BUFF_STATE, durationPolicy: "GLOBAL",
   desc: "心火永明：其他友方暴击抵抗与防御提升40%。" }, StatusBook);
 
@@ -162,7 +163,7 @@ export async function suzuAfterCast(battle: any, self: Entity, x: any): Promise<
 function setAura(battle: any, s: Entity, on: boolean): void {
   for (const m of battle.teams[s.teamId].members as Entity[]) {
     for (const st of [...m.statuses]) if (st.def.id === AURA_ID && st.sourceId === s.id) m.expireStatus(st);
-    if (on && m.alive && m.id !== s.id) m.addStatus(auraDef(), s.id, 1, PERSIST,
+    if (on && m.alive && m.id !== s.id && !isSummonUnit(m)) m.addStatus(auraDef(), s.id, 1, PERSIST,
       [{ prop: "def", value: SUZU.allyDef, mode: "ADD_RATE" }, { prop: "critRes", value: SUZU.allyCritRes, mode: "FIXED" }], 1);
   }
 }
@@ -194,8 +195,8 @@ function leaveUndyingIfFull(battle: any, s: Entity): void {
 
 async function onDeath(battle: any, s: Entity, ctx: any): Promise<void> {
   const v: Entity | undefined = ctx?.target;
-  if (!v || v.id === s.id || v.alive || isSummonUnit(v) || !inUndying(s) || !s.alive) return;
-  if (v.teamId === s.teamId && !otherAllies(battle, s).length) {
+  if (!v || v.id === s.id || v.teamId !== s.teamId || v.alive || isSummonUnit(v) || !inUndying(s) || !s.alive) return;
+  if (!otherAllies(battle, s).length) {
     for (const st of [...s.statuses]) if (st.def.id === UNDYING_ID) s.expireStatus(st);
     battle.trace.push({ t: "UNDYING_END", id: s.id, reason: "LAST_ALLY_FELL", skill: "心火永明" });
     s.hp = 0; s.hpZero = true;
@@ -203,7 +204,7 @@ async function onDeath(battle: any, s: Entity, ctx: any): Promise<void> {
     return;
   }
   const m = s.mutateHp(HpMutation.RECOVER, s.maxHp * SUZU.undyingRecover, "recover");
-  battle.trace.push({ t: "RECOVER", src: s.id, dst: s.id, amount: GameMath.display(m.applied), hpBefore: GameMath.display(m.hpBefore), hpAfter: GameMath.display(m.hpAfter), skill: "心火永明", reason: "UNIT_DEFEATED" });
+  battle.trace.push({ t: "RECOVER", src: s.id, dst: s.id, amount: GameMath.display(m.applied), hpBefore: GameMath.display(m.hpBefore), hpAfter: GameMath.display(m.hpAfter), skill: "心火永明", reason: "ALLY_DEFEATED" });
   leaveUndyingIfFull(battle, s);
 }
 

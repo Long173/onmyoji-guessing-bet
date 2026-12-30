@@ -20,7 +20,7 @@ export interface Handler {
    * ★ 为什么必须显式声明而不是"猜"：唯一能区分它们的线索是注册 id 的前缀字符串，
    *   而按字符串猜会在改名时静默失效 —— 那正是本项目反复抓到的"静默"类缺陷。
    */
-  source?: "PASSIVE" | "SOUL";
+  source?: "PASSIVE" | "SOUL" | "SUMMON";   // SUMMON = a summon's presence effect: stopped by a passive seal on that summon
   once?: boolean;
   fn: (ctx: any) => void | Promise<void>;
 }
@@ -278,9 +278,9 @@ export class EventBus {
       // ★ 第 96 轮：封印挡两类处理器 —— 被动技能（PASSIVE）与御魂效果（SOUL）。
       //   判据是"或"：旧的 Set（实验脚手架会写）与新的求值器（读状态）任一为真都算被封印。
       if (h.passive && this.suppressedPassive.has(h.ownerId)) continue;
-      if (h.source === "PASSIVE" || h.source === "SOUL") {
+      if (h.source === "PASSIVE" || h.source === "SOUL" || h.source === "SUMMON") {
         const s = this.suppressProvider?.(h.ownerId) ?? null;
-        if (s && (h.source === "PASSIVE" ? s.passive : s.soul)) continue;
+        if (s && (h.source === "SOUL" ? s.soul : s.passive)) continue;   // SUMMON (presence effects) is stopped by a passive seal
       }
       /**
        * ★★★ 第 129 轮：**阵亡者不做事**（见 ownerActive 的注）。

@@ -19,7 +19,8 @@
 //        every unit of his side -3% SPD per living enemy shikigami; at the start of every enemy turn the unit of his
 //        side closest to the end of the action bar gains 30% bar. L3: illusion not open at his turn end ⇒ +50% bar.
 //   刹那莲华绽放 Lotus Blooms in an Instant (363_03, 3 onibi) · 159% (L4) ATK to every enemy, then heals 100% ATK to
-//        himself and the other lowest-HP-ratio ally. L5: when his Golden Lotus disappears (expired, block-spent,
+//        himself and the other lowest-HP-ratio ally. Awakened (vdlonmyoji 3633 awake): cast in his own turn, the enemy carrying
+//        his Golden Lotus takes 2 more hits. L5: when his Golden Lotus disappears (expired, block-spent,
 //        lethal, dispelled, bearer dead) he clears his control effects and, at the next turn start, casts it free with
 //        -40% damage and healing, enemy souls and passives suppressed.
 //   AI (KB, hand-written) · no enemy carries his Golden Lotus ⇒ Immaculate Lotus (affordable); otherwise Lotus Blooms
@@ -34,7 +35,7 @@
 //   · L5 free cast waits for the next turn start (like Yamalord Enma's queued casts); sealed by passive suppression.
 //   · The lotus counts the bearer's real turns only: its pseudo-turn actions (counters, assists, free casts) and the
 //     free L5 cast tick nothing (engine rule since the pseudo-turn tick fix; the kit's offsets were removed).
-//   · The Vietnamese page's "2 extra hits on the Golden Lotus target" line (Skill III) is not in the KB: not modelled.
+//   · The 2 awakened extra hits use the ratio of the main hit (no ratio is written) and come after the AoE, before the heal.
 import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV, StatusCategory, TurnType } from "../kernel/types.ts";
 import { StatusBook, isActionPrevented } from "../kernel/status.ts";
@@ -48,7 +49,7 @@ import {
 import { inOwnTurn, installTurnTracker } from "./betting-scope.ts";
 
 export const TAI = Object.freeze({
-  ultRatio: 1.59, ultHeal: 1.0, lotusTurns: 2, lotusChance: 1, atkCut: -0.8, lethalHp: 0.05, freeMul: 0.6,
+  ultRatio: 1.59, ultHeal: 1.0, lotusTurns: 2, lotusChance: 1, atkCut: -0.8, lethalHp: 0.05, lotusHits: 2, freeMul: 0.6,
   l3Bar: 0.5, feastSpd: -0.03, feastBar: 0.3, guardStacks: 99,
 });
 export const LOTUS_ID = "363_lotus";
@@ -146,6 +147,13 @@ async function bloom(battle: any, self: Entity, hurt: Entity[], x: any): Promise
     if (!hurt.includes(v)) hurt.push(v);
     await battle.withinResolution({ id: "HIT:" + name, type: "HIT" }, async () => {
       await battle.damage(self, v, self.prop("atk") * ratio, DamageType.NORMAL, 1, null);
+    });
+  }
+  // Awakened: cast in his own turn ⇒ 2 more hits on the enemy carrying his Golden Lotus.
+  const bearer = inOwnTurn(battle, self) ? lotusBearer(battle, self) : null;
+  for (let h = 1; bearer && h <= TAI.lotusHits && bearer.alive && self.alive; h++) {
+    await battle.withinResolution({ id: "HIT:" + name + "·金莲#" + h, type: "HIT" }, async () => {
+      await battle.damage(self, bearer, self.prop("atk") * ratio, DamageType.NORMAL, 1, null);
     });
   }
   if (!self.alive) return;
@@ -327,7 +335,7 @@ function install(battle: any, entities: Entity[]): Installed {
     installUnit(battle, t, unique);
     out.push({ entityId: t.id, mechanic: "金莲 (2 bearer turns, forced basic on his pick, L2 -80% ATK, L4 +1 onibi, control block -1 turn/skill, lethal ⇒ 5% HP)"
       + (unique ? " · 王之盛宴 (-3% SPD per enemy, +30% bar to his front-runner each enemy turn) · L3 +50% bar" : " (illusion: not unique)")
-      + " · 刹那莲华绽放 159% AoE + 100% ATK heal self / lowest ally, L5 free -40% cast when the lotus vanishes · KB AI hand-written" });
+      + " · 刹那莲华绽放 159% AoE + 100% ATK heal self / lowest ally, own turn +2 hits on the lotus bearer, L5 free -40% cast when the lotus vanishes · KB AI hand-written" });
   }
   return out;
 }

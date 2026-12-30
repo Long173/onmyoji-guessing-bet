@@ -25,7 +25,7 @@ import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit } from "./betting-m7.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, ensureGlobalHandler,
-  shiftBar, isControlDef,
+  shiftBar, isControlDef, isVictim
 } from "./betting-shared.ts";
 
 export const HANA279 = Object.freeze({
@@ -61,7 +61,7 @@ function birdsHook(x: any): Hook | null {
   return {
     kind: "HANA279_BIRDS",
     run: async (battle, h, hurt, primary) => {
-      const target = primary?.alive && primary.teamId !== h.teamId ? primary : battle.enemiesOf(h.teamId).find((v: Entity) => v.alive);
+      const target = primary?.alive && isVictim(h, primary) ? primary : battle.enemiesOf(h.teamId).find((v: Entity) => v.alive);
       if (!target) return;
       const n = birdsOf(h);
       for (let i = 0; i < n && target.alive; i++) {

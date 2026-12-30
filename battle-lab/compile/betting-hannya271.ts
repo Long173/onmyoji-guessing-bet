@@ -37,7 +37,7 @@ import { DamageType, EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import { bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, applyContested, noteValue, setNote,
-  PERSIST, untargetableInBetting } from "./betting-shared.ts";
+  PERSIST, untargetableInBetting, isVictim } from "./betting-shared.ts";
 import { installTurnTracker, inOwnTurn, currentSkillOf, isSupportDamage } from "./betting-scope.ts";
 
 export const HANNYA271 = Object.freeze({ basicRatio: 120, clawRatio: 108, clawHits: 2, assaultRatio: 130,
@@ -85,7 +85,7 @@ function basic(x: any): Hook {
   return {
     kind: "HANNYA271_BASIC",
     run: async (battle, h, hurt, primary) => {
-      const v = primary?.alive && primary.teamId !== h.teamId ? primary
+      const v = primary?.alive && isVictim(h, primary) ? primary
         : (battle.enemiesOf(h.teamId) as Entity[]).find(e => e.alive && !untargetableInBetting(e));
       if (!v) return;
       if (!hurt.includes(v)) hurt.push(v);

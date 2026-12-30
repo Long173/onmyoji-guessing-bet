@@ -19,7 +19,7 @@ import { DamageType, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
-  bettingActive, isSummonUnit, skillById, markDef, noteValue, setNote, applyContested, grantTimedShield, atkForTargeting, PERSIST,
+  bettingActive, isSummonUnit, skillById, markDef, noteValue, setNote, applyContested, grantTimedShield, atkForTargeting, PERSIST, isVictim
 } from "./betting-shared.ts";
 
 export const KAWAZARU = Object.freeze({ papers: 3, shield: 0.15, badGuy: 180, heal: 0.31, resCut: 0.4, vuln: 0.4, debuffTurns: 2 });
@@ -70,7 +70,7 @@ function damageHook(x: any): any {
   return {
     kind: "KAWAZARU_PAPER",
     run: async (battle: any, k: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== k.teamId ? primary : aliveEnemies(battle, k)[0];
+      const v = primary?.alive && isVictim(k, primary) ? primary : aliveEnemies(battle, k)[0];
       if (!v) return;
       hurt.push(v);
       const ratio = Number(x.damage?.[0]?.ratioMax ?? x.damage?.[0]?.ratio ?? 125);

@@ -32,7 +32,7 @@ import type { StatusDef } from "../kernel/status.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, applyContested,
   setStackedStatus, stacksOn, shiftBar, entityById, targetableFoes, passiveSuppressed, untargetableInBetting,
-  PERSIST, STATUS_TICK_TAG,
+  PERSIST, STATUS_TICK_TAG, isVictim
 } from "./betting-shared.ts";
 import { inOwnTurn, installTurnTracker } from "./betting-scope.ts";
 
@@ -154,7 +154,7 @@ function damageHook(x: any): Hook | null {
     kind: "MENREIKI311",
     run: async (battle, m, _hurt, primary) => {
       if (x.id === "311_03") return castForbiddenMask(battle, m, x);
-      const v = primary?.alive && primary.teamId !== m.teamId ? primary : targetableFoes(battle, m)[0];
+      const v = primary?.alive && isVictim(m, primary) ? primary : targetableFoes(battle, m)[0];
       if (v) await castFaceless(battle, m, v, x);
     },
   };

@@ -23,7 +23,7 @@ import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit } from "./betting-m7.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, ensureShieldTicker,
-  grantTimedShield, shiftBar, applyContested, withEnemiesSuppressed,
+  grantTimedShield, shiftBar, applyContested, withEnemiesSuppressed, isVictim
 } from "./betting-shared.ts";
 
 export const ENENRA = Object.freeze({
@@ -82,7 +82,7 @@ function nightHook(x: any): any {
     run: async (battle: any, s: Entity, hurt: Entity[], primary?: Entity) => {
       for (let w = 1; w <= ENENRA.waves; w++) await wave(battle, s, w, hurt, x);
       const pool = aliveEnemies(battle, s);
-      const v = primary?.alive && primary.teamId !== s.teamId ? primary : pool.reduce<Entity | null>((a, b) => (!a || b.hp > a.hp ? b : a), null);
+      const v = primary?.alive && isVictim(s, primary) ? primary : pool.reduce<Entity | null>((a, b) => (!a || b.hp > a.hp ? b : a), null);
       if (!v || !s.alive) return;
       if (!hurt.includes(v)) hurt.push(v);
       const p = inSmoke(s) && !anyPhantom(battle, s) ? ENENRA.morphSmokeP : ENENRA.morphP;

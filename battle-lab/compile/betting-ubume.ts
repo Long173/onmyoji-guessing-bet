@@ -33,8 +33,9 @@ import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, passiveSuppressed,
-  untargetableInBetting, PERSIST,
+  untargetableInBetting, PERSIST, isVictim
 } from "./betting-shared.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const UBUME262 = Object.freeze({
   basicRatio: 96,          // 262_01 L5
@@ -100,7 +101,7 @@ function onBeforeDamage(u: Entity, ctx: any): void {
 }
 
 async function umbrellaSword(battle: any, u: Entity, x: any, hurt: Entity[], primary?: Entity): Promise<void> {
-  const v = primary?.alive && primary.teamId !== u.teamId ? primary : enemiesOf(battle, u)[0];
+  const v = primary?.alive && isVictim(u, primary) ? primary : enemiesOf(battle, u)[0];
   if (!v) return;
   hurt.push(v);
   const ratio = Number(x.damage?.[0]?.ratioMax ?? UBUME262.basicRatio) / 100;
@@ -125,10 +126,10 @@ async function craneSlash(battle: any, u: Entity, x: any, hurt: Entity[], primar
     });
   }
   const left = enemiesOf(battle, u);
-  let t: Entity | null = primary?.alive && primary.teamId !== u.teamId && left.includes(primary) ? primary : null;
+  let t: Entity | null = primary?.alive && isVictim(u, primary) && left.includes(primary) ? primary : null;
   if (!t && left.length) {
     battle.rng.expect("ubume262_cleave_retarget");
-    t = battle.rng.pick(left) ?? null;
+    t = randomHitTarget(battle, u, battle.rng.pick(left) ?? left[0]);
     if (t) battle.trace.push({ t: "PASSIVE_PROC", actor: u.id, skill: name, effect: "所选目标已被击败，劈斩随机敌方", target: t.id });
   }
   if (!t) return;

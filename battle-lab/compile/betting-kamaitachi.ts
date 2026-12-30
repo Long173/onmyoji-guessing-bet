@@ -35,7 +35,7 @@ import { grantExtraTurn } from "../kernel/extra-turn.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import { targetableFoes,
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, applyContested,
-  untargetableInBetting, shiftBar, entityById, STATUS_TICK_TAG,
+  untargetableInBetting, shiftBar, entityById, STATUS_TICK_TAG, isVictim
 } from "./betting-shared.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 import { installTurnTracker, inOwnTurn } from "./betting-scope.ts";
@@ -99,7 +99,7 @@ function damageHook(x: any): any {
   return {
     kind: "KAMAITACHI_BEATDOWN",
     run: async (battle: any, k: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== k.teamId ? primary : enemiesOf(battle, k)[0];
+      const v = primary?.alive && isVictim(k, primary) ? primary : enemiesOf(battle, k)[0];
       if (!v) return;
       hurt.push(v);
       const ratio = Number(x.damage?.[0]?.ratioMax ?? KAMAITACHI.basicRatio) / 100;

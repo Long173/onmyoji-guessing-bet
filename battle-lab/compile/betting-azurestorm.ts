@@ -45,6 +45,7 @@ import {
   untargetableInBetting, setStackedStatus, isControlDef, PERSIST,
 } from "./betting-shared.ts";
 import { inOwnTurn, installTurnTracker } from "./betting-scope.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const AZURE = Object.freeze({
   s1Shield: 0.6, guardShield: 2.17, shieldCapAtk: 6, windTurns: 3, spdPer: 15, lostBar: 0.12,
@@ -212,7 +213,7 @@ async function dragonFall(battle: any, self: Entity, hurt: Entity[], x: any): Pr
     const pool = foesOf(battle, self);
     if (!pool.length || !self.alive) return;
     battle.rng.expect("random_target:327_03");
-    const v: Entity = pool.length === 1 ? pool[0] : battle.rng.pick(pool);
+    const v: Entity = randomHitTarget(battle, self, pool.length === 1 ? pool[0] : battle.rng.pick(pool));
     const n = hits.get(v.id) ?? 0;
     hits.set(v.id, n + 1);
     const mul = Math.max(0, 1 - AZURE.repeatStep * n);

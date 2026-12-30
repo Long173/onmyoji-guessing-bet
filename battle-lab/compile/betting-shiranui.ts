@@ -1,8 +1,9 @@
 // compile/betting-shiranui.ts — 不知火 (SSR 330, Global "Shiranui") at max skill level. MAX mode only (match 8).
 //
 // Sources: data/kb/shikigami.json 330_01..330_03, buff 3300_1 离殇, tips_11 唯一 / tips_7 先机; data/kb/en-text.json
-// (Global); fandom "Shiranui/Main" (the 离殇 skill table and the evolution effect are only on the wiki — doubts below).
-//   初舞 (330_01) · 2 × 60% (L5). In 离殇: 终舞 2 × 72% (wiki L5).
+// (Global); vdlonmyoji hero/330.json (user-trusted) skills 3304 终舞 / 3305 离歌 / 3306 烬染不夜 and the awakened 离影: it
+// confirms the 离殇 numbers first taken from fandom, except the L5 of 离歌 (46% to 1 random enemy per onibi).
+//   初舞 (330_01) · 2 × 60% (L5). In 离殇: 终舞 2 × 72% (L5).
 //   离影 (330_02, 唯一) · passive: an ally (herself included, summons excluded) that basic-attacks or cannot act during
 //       its own turn → at that turn's end 50% (100% while the Sparkfire Barrier is up, L5): Shiranui loses 5% of her
 //       current HP (HP loss) and that ally gains +80% effect RES (L4) through the end of its next turn.
@@ -15,18 +16,18 @@
 //       attacks never chain (they are not turns: no SKILL_END). L5 先机: opened for free when the battle's first turn
 //       starts (after the action bar advanced to the first actor; match-8 turn order), not at t = 0.
 //       The barrier closes when she is defeated.
-//   离殇 (buff 3300_1; evolution effect, wiki: "When Shiranui receives lethal damage, she enters Sorrowful state") ·
+//   离殇 (buff 3300_1; awakened 离影: "受到致命伤害时，进入离殇姿态") ·
 //       once: the lethal hit is prevented, HP restored to 100%, all her statuses and marks removed; +30% crit; at the
 //       end of every turn (either side) she recovers 40% of her lost HP (恢复); at the end of her own turn she loses 15%
 //       of her current max HP (read as a max-HP reduction: "失去当前15%的生命上限"); her attacks put 离火 on the
-//       targets, attacking a 离火 target again consumes it and doubles that attack's damage. Skill table (wiki):
-//       终舞 (2 × 72%), 离歌 (passive: +20 SPD, +5 SPD and +5% RES per onibi, +20% RES; L5 after 烬染不夜, 46% ATK
-//       per onibi held — dealt as one hit of 46% × onibi to every enemy), 烬染不夜 (4 onibi, 144% to all enemies,
+//       targets, attacking a 离火 target again consumes it and doubles that attack's damage. Skill table:
+//       终舞 (2 × 72%), 离歌 (passive: +20 SPD, +5 SPD and +5% RES per onibi, +20% RES; L5 after a cast (主动施放: not a
+//       free one) of 烬染不夜, for each onibi left 46% ATK to 1 random enemy, picked again each time), 烬染不夜 (4 onibi, 144% to all enemies,
 //       L5 −1 onibi per KO'd ally). AI in 离殇 (KB "二形态通用"): 烬染不夜 when affordable, else 终舞.
 //   AI (KB) · no barrier → 星火满天 when affordable, else 初舞.
 // Doubts: barrier length counted on her turns; damage bonus / reduction applied as separate multipliers on the
-// final damage; the 离殇 numbers (72% / 144% / 46% / costs) are wiki-only; "失去15%生命上限" read as max-HP loss;
-// 离火 is per attack (not per hit); dance includes Shiranui herself.
+// final damage; "失去15%生命上限" read as max-HP loss;
+// 离火 is per attack (not per hit; each 离歌 onibi strike is one attack, so it doubles on the 离火 烬染不夜 just put); dance includes Shiranui herself.
 import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV, HpMutation, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
@@ -35,8 +36,10 @@ import { applyLifesteal } from "../kernel/damage.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, payOrFallback, scaleMaxHp,
+  targetableFoes, isVictim
 } from "./betting-shared.ts";
 import { inOwnTurn } from "./betting-scope.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const SHIRANUI = Object.freeze({
   barrierTurns: 2, dmg: 0.1, dr: 0.1, spd: 25, perOrb: 0.02, extraChance: 1, extraIgnoreDef: 200, extraLifesteal: 0.3,
@@ -222,7 +225,7 @@ function finale(orig: any): any {
     ir: { id: "330_01s", sorrowOf: "330_01", charId: 330, name, cost: 0, hits: SHIRANUI.finaleHits, damage: [{ ratio: SHIRANUI.finaleRatio, type: DamageType.NORMAL, base: "atk" }] },
     execute: async (battle: any, self: Entity, target: Entity) => {
       self.usedSkills.add(name);
-      const v = target?.alive && target.teamId !== self.teamId ? target : (battle.enemiesOf(self.teamId).find((e: Entity) => e.alive) ?? null);
+      const v = target?.alive && isVictim(self, target) ? target : (battle.enemiesOf(self.teamId).find((e: Entity) => e.alive) ?? null);
       battle.trace.push({ t: "SKILL_CAST", actor: self.id, skill: name, cost: 0, target: v?.id ?? null, hits: SHIRANUI.finaleHits });
       if (v) await sorrowStrike(battle, self, [v], name, SHIRANUI.finaleRatio, SHIRANUI.finaleHits);
     },
@@ -239,6 +242,19 @@ function song(orig: any): any {
   };
 }
 
+/** 离歌 L5: after a cast of 烬染不夜, each onibi left ⇒ 46% ATK to 1 random enemy (independent picks). */
+async function songBurst(battle: any, s: Entity): Promise<void> {
+  const orbs = Math.floor(teamOrbs(battle, s.teamId));
+  if (orbs <= 0 || !s.alive || !targetableFoes(battle, s).length) return;
+  battle.trace.push({ t: "SKILL_FORM", actor: s.id, skill: "离歌", as: "烬染不夜后追加", strikes: orbs, ratio: SHIRANUI.songBurstPerOrb });
+  for (let i = 0; i < orbs && s.alive; i++) {
+    const pool = targetableFoes(battle, s);
+    if (!pool.length) return;
+    battle.rng.expect("shir330_song");
+    await sorrowStrike(battle, s, [randomHitTarget(battle, s, pool.length === 1 ? pool[0] : battle.rng.pick(pool))], "离歌", SHIRANUI.songBurstPerOrb, 1);
+  }
+}
+
 function blaze(orig: any, basic: any): any {
   const name = "烬染不夜";
   const sk: any = {
@@ -251,12 +267,7 @@ function blaze(orig: any, basic: any): any {
       if (!(await payOrFallback(battle, self, sk, pay, target, !!opts?.free))) return;
       const foes = (): Entity[] => battle.enemiesOf(self.teamId).filter((e: Entity) => e.alive);
       await sorrowStrike(battle, self, foes(), name, SHIRANUI.blazeRatio, 1);
-      // 离歌 L5: 46% ATK per onibi held, after 烬染不夜.
-      const orbs = teamOrbs(battle, self.teamId);
-      if (orbs > 0 && self.alive && foes().length) {
-        battle.trace.push({ t: "SKILL_FORM", actor: self.id, skill: "离歌", as: "烬染不夜后追加", strikes: 1, ratio: SHIRANUI.songBurstPerOrb * orbs });
-        await sorrowStrike(battle, self, foes(), "离歌", SHIRANUI.songBurstPerOrb * orbs, 1);
-      }
+      if (!opts?.free) await songBurst(battle, self);
       refreshSong(battle, self);
     },
   };

@@ -23,8 +23,10 @@
 //       猎魂狂杀 — 40% ATK to all enemies (fandom L4), triggers no souls. Ends after 3 uses or when the shield breaks; at
 //       the start of his turn the remaining uses are spent at once. On end: 狂 cleared, every enemy's 骸之锁 removed;
 //       L5 (Global): the next 修罗骸锁 costs 1 less per chain removed.
-// Not modelled (doubts): fandom's evolution "lethal damage ⇒ enter 修罗 once per round" (absent from the KB and the
-// Global text, so not used) and fandom's L5 "heal 25% per chain removed" (Global says the cost discount); the 30%
+//       Awakened (vdlonmyoji 3452 awake, passive): lethal damage ⇒ every status and mark on him is removed and he enters
+//       修罗 (new shield, 3 uses), once per 回目 = once per battle (user, 2026-12-24). Reading: the hit leaves him at
+//       1 HP (the text gives no HP); enemy 骸之锁 stay (修罗 is re-entered, not ended).
+// Not modelled (doubts): fandom's L5 "heal 25% per chain removed" (Global says the cost discount); the 30%
 // re-chain chance of 降诛 (the generic slot always re-chains — duration refresh only); "single-target" bar increases
 // are not told apart from team-wide ones; the chain splash is once per cast (not per hit).
 import type { Entity } from "../kernel/entity.ts";
@@ -47,7 +49,7 @@ export const FRENZY_ID = "345_frenzy";
 export const SHURA_ID = "345_shura";
 export const CONCEAL_ID = "345_conceal";
 const SHIELD_TAG = "345shura";
-const N_USES = "kido345:hunts=", N_CAP = "kido345:counters=", N_DISC = "kido345:discount=", N_PEND = "kido345:frenzy=";
+const N_USES = "kido345:hunts=", N_CAP = "kido345:counters=", N_DISC = "kido345:discount=", N_PEND = "kido345:frenzy=", N_LETHAL = "kido345:lethal=";
 
 const frenzyDef = () => markDef({ id: FRENZY_ID, name: "狂", category: StatusCategory.BUFF_MARK, durationPolicy: "GLOBAL",
   desc: "【增益、印记】提升20点速度，30%伤害，可叠加，上限3层。" }, StatusBook);
@@ -124,7 +126,22 @@ async function hunt(battle: any, k: Entity): Promise<void> {
       if (v.alive && k.alive) await dealDamage(battle, { source: k, target: v, base: k.prop("atk") * (KIDO.huntRatio / 100), rate: 1, type: DamageType.NORMAL, skillTag: "猎魂狂杀", noSoul: true });
     }
   });
-  if (uses >= KIDO.huntUses) endShura(battle, k, "HUNTS_USED");
+  // Read back: a lethal re-entry during the hits restarts the count.
+  if (num(k, N_USES) >= KIDO.huntUses) endShura(battle, k, "HUNTS_USED");
+}
+
+/** Awakened 残月鬼衣: lethal damage ⇒ every status and mark on him removed, 修罗 entered (once per battle, 1 HP left). */
+function onLethal(battle: any, k: Entity, hook: any): void {
+  if (hook?.target?.id !== k.id || hook.prevented || noteValue(k, N_LETHAL) !== null) return;
+  setNote(k, N_LETHAL, "used");
+  hook.prevented = true;
+  k.hpZero = false; k.alive = true; k.dead = false;
+  k.hp = 1;
+  const removed = [...k.statuses].filter(st => k.expireStatus(st)).map(st => st.def.id);
+  // The old 修罗 shield goes with its state (its queued SHIELD_BREAK must not end the new one).
+  k.shields = k.shields.filter(sh => !String(sh.id).includes(SHIELD_TAG));
+  battle.trace.push({ t: "UNDYING", id: k.id, by: SHURA_ID, keep: "ONE", hp: GameMath.display(k.hp), removed, skill: "残月鬼衣" });
+  enterShura(battle, k);
 }
 
 // ───────────────────────── 隐匿 ─────────────────────────
@@ -208,6 +225,7 @@ function install(battle: any, entities: Entity[]): Installed {
   const reg = (code: string, fn: (ctx: any) => Promise<void> | void, range: "SELF" | "ALL" = "ALL", passive = true, key = "") =>
     registerOwnerHandler(battle, "betting:345:" + code + key + ":" + k.id, k.id, code, fn, range, { passive });
   reg(EV.BATTLE_START, () => enterConceal(battle, k, "SENKI"), "SELF");   // 345_03 L5 先机
+  reg(EV.DEATH_PREVENTION, (hook: any) => onLethal(battle, k, hook), "SELF");   // awakened 残月鬼衣 (sealed by 压制)
   reg(EV.TURN_START, async (ctx: any) => {
     if (ctx?.actor?.id !== k.id) return;
     setNote(k, N_CAP, 0);
@@ -267,7 +285,7 @@ function install(battle: any, entities: Entity[]): Installed {
     if (e.teamId === k.teamId || isSummonUnit(e) || chained(e) || !e.alive) return;
     await counterCast(battle, k, e, "BAR");
   });
-  out.push({ entityId: k.id, mechanic: "狂 stacks → 修罗 (shield, control immunity, 猎魂狂杀 ×3) · 隐匿 (DR, true damage, untargeted, L5 先机) · 骸之锁 splash / reset / assists · 降诛 counters on bar increases (cap 5) · L5 cost discount" });
+  out.push({ entityId: k.id, mechanic: "狂 stacks → 修罗 (shield, control immunity, 猎魂狂杀 ×3; lethal damage once per battle) · 隐匿 (DR, true damage, untargeted, L5 先机) · 骸之锁 splash / reset / assists · 降诛 counters on bar increases (cap 5) · L5 cost discount" });
   return out;
 }
 

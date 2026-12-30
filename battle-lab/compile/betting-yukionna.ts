@@ -33,7 +33,7 @@ import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, ensureGlobalHandler,
-  applyContested, kbBaseAtk, PERSIST,
+  applyContested, kbBaseAtk, PERSIST, isVictim
 } from "./betting-shared.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 
@@ -114,7 +114,7 @@ function damageHook(x: any): Hook | null {
     kind: x.id === "201_01" ? "YUKI_ONNA_SNOWBALL" : "YUKI_ONNA_BLIZZARD",
     run: async (battle, self, hurt, primary) => {
       if (x.id === "201_01") {
-        const t = primary?.alive && primary.teamId !== self.teamId ? primary : aliveFoes(battle, self)[0];
+        const t = primary?.alive && isVictim(self, primary) ? primary : aliveFoes(battle, self)[0];
         if (!t) return;
         await hit(battle, self, t, Number(x.damage?.[0]?.ratioMax ?? YUKI_ONNA.snowballRatio), "HIT:" + x.name + "#1", hurt);
         if (t.alive) await slow(battle, self, t, YUKI_ONNA.snowballSlowP, x.name);

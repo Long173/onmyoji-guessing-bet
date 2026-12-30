@@ -33,9 +33,10 @@ import { StatusBook } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, stacksOn, setStackedStatus,
-  shiftBar, applyContested, isDebuffOrControl,
+  shiftBar, applyContested, isDebuffOrControl, isVictim
 } from "./betting-shared.ts";
 import { currentHit } from "./betting-scope.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const SHISHIO551 = Object.freeze({
   stealRatio: 0.2, stealCap: 3, stealDrop: 2, markTriggers: 3, push: 0.15, heartCap: 3, heartRes: 0.2, heartTurns: 2,
@@ -127,7 +128,7 @@ function pactHook(x: any): Hook | null {
   return {
     kind: "FOREST_PACT",
     run: async (battle, s, hurt, primary) => {
-      const t = primary?.alive && primary.teamId !== s.teamId ? primary : aliveEnemies(battle, s)[0];
+      const t = primary?.alive && isVictim(s, primary) ? primary : aliveEnemies(battle, s)[0];
       if (!t) return;
       const h = heartsOf(s);
       const ratio = (SHISHIO551.ultRatio + SHISHIO551.ultPerHeart * h) / 100;
@@ -158,7 +159,7 @@ function pactHook(x: any): Hook | null {
         const pool = aliveEnemies(battle, s).filter(v => !picked.has(v.id));
         if (!pool.length) break;
         battle.rng.expect("shishio551_extra#" + (i + 1));
-        const v: Entity = battle.rng.pick(pool) ?? pool[0];
+        const v: Entity = randomHitTarget(battle, s, battle.rng.pick(pool) ?? pool[0]);
         picked.add(v.id);
         await strike(v, "HIT:" + x.name + "#" + (i + 2));
       }

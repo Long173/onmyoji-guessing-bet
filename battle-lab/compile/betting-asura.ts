@@ -29,7 +29,7 @@ import { DamageType, EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
-  bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, setStackedStatus, stacksOn,
+  bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, setStackedStatus, stacksOn, isVictim
 } from "./betting-shared.ts";
 
 export const ASURA = Object.freeze({
@@ -95,7 +95,7 @@ function damageHook(x: any): any {
   if (x?.id === "364_01") return {
     kind: "ASURA_BASIC",
     run: async (battle: any, a: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== a.teamId ? primary : aliveEnemies(battle, a)[0];
+      const v = primary?.alive && isVictim(a, primary) ? primary : aliveEnemies(battle, a)[0];
       if (!v) return;
       hurt.push(v);
       await spend(battle, a, 1, x.name);
@@ -112,7 +112,7 @@ function damageHook(x: any): any {
       await battle.withinResolution({ id: "HIT:" + x.name + "#aoe", type: "HIT" }, async () => {
         for (const v of all) if (v.alive) await battle.damage(a, v, a.prop("atk") * (ASURA.aoeRatio / 100), DamageType.NORMAL, 1, null);
       });
-      let v: Entity | null = primary?.alive && primary.teamId !== a.teamId ? primary : null;
+      let v: Entity | null = primary?.alive && isVictim(a, primary) ? primary : null;
       let n = 0;
       while (a.alive && reasonOf(a) > 0) {
         if (!v?.alive) v = lowestHp(aliveEnemies(battle, a));   // L5: the follow-ups move to the lowest-HP enemy

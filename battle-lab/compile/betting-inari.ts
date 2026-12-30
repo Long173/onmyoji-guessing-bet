@@ -31,7 +31,7 @@ import { dealDamage } from "../kernel/damage.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import { targetableFoes,
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, noteValue, setNote, applyContested,
-  withEnemiesSuppressed, untargetableInBetting, shiftBar, isDebuffOrControl, PERSIST,
+  withEnemiesSuppressed, untargetableInBetting, shiftBar, isDebuffOrControl, PERSIST, isVictim
 } from "./betting-shared.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 import { inOwnTurn, installTurnTracker } from "./betting-scope.ts";
@@ -145,6 +145,7 @@ export function sunPush(battle: any, m: Entity, actor: Entity): void {
   const st = front.statuses.find(s => s.def.dispellable && isDebuffOrControl(s.def));
   if (!st || !front.dispel(st.def.id)) return;
   battle.trace.push({ t: "STATUS_REMOVE", id: front.id, status: st.def.id, name: st.def.name, by: "DISPEL", side: "ALLY", src: m.id, skill: "狐狩·日曜界" });
+  battle.queueEvent(EV.STATUS_REMOVE, { battle, entity: front, status: st.def.id, name: st.def.name, by: "DISPEL", side: "ALLY", src: m.id, skill: "狐狩·日曜界" }, front.id, front.teamId);
 }
 
 function damageHook(x: any): any {
@@ -152,7 +153,7 @@ function damageHook(x: any): any {
   return {
     kind: "INARI_BELL",
     run: async (battle: any, m: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== m.teamId ? primary
+      const v = primary?.alive && isVictim(m, primary) ? primary
         : (targetableFoes(battle, m)[0] ?? null);
       if (!v) return;
       hurt.push(v);

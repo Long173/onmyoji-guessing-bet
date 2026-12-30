@@ -41,7 +41,7 @@ import { DamageType, EV, StatusCategory, TurnType } from "../kernel/types.ts";
 import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, levelNumber, ensureGlobalHandler,
-  noteValue, setNote, shiftBar, isControlDef, registerOwnerHandler, untargetableInBetting,
+  noteValue, setNote, shiftBar, isControlDef, registerOwnerHandler, untargetableInBetting, isVictim
 } from "./betting-shared.ts";
 
 /**
@@ -166,7 +166,7 @@ export function huntHook(x: any): { kind: string; run: (battle: any, self: Entit
     kind: "MIDNIGHT_HUNT",
     run: async (battle, self, hurt, primary) => {
       const ratio = huntRatioOf(self, x);
-      const target = primary?.alive && primary.teamId !== self.teamId ? primary : null;
+      const target = primary?.alive && isVictim(self, primary) ? primary : null;
       const hits = Math.max(1, Number(x.hits ?? YOTO.huntHits));
       for (let h = 0; h < hits && target; h++) {
         await battle.withinResolution({ id: "HIT:" + x.name + "#" + (h + 1), type: "HIT" }, async () => {

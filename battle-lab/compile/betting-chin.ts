@@ -25,8 +25,9 @@ import { dealDamage } from "../kernel/damage.ts";
 import { rollStatusContest, reportResist } from "../kernel/resist.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
-  bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, stacksOn, setStackedStatus, PERSIST, STATUS_TICK_TAG,
+  bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, stacksOn, setStackedStatus, PERSIST, STATUS_TICK_TAG, isVictim
 } from "./betting-shared.ts";
+import { countedDef, registerPierce, setCountedDef } from "./betting-pierce.ts";
 
 export const CHIN = Object.freeze({
   cap: 5, tick: [0, 0.02, 0.06, 0.12, 0.2, 0.3] as readonly number[], hpCapAtk: 2.8, overflow: 0.3, defPerStack: 50,
@@ -43,20 +44,21 @@ export const poisonStacks = (v: Entity): number => v.statuses.filter(s => s.def.
 const aliveEnemies = (battle: any, e: Entity): Entity[] => battle.enemiesOf(e.teamId).filter((v: Entity) => v.alive);
 const entity = (battle: any, id: number): Entity | null => battle.allEntities().find((x: Entity) => x.id === id) ?? null;
 
-/** Chin's indirect damage on `v`: base before DEF; L3 treats each 毒羽 stack as −50 DEF (exact rescale of 300/(300+def)). */
+/** Chin's indirect damage on `v`: base before DEF (see onChinIndirect for the L3 DEF cut). */
 async function indirect(battle: any, c: Entity, v: Entity, base: number, what: string): Promise<void> {
   if (!v?.alive || !(base > 0)) return;
-  const def = Math.max(0, v.prop("def"));
-  const cut = Math.max(0, def - CHIN.defPerStack * poisonStacks(v));
-  const rate = (300 + def) / (300 + cut);
-  await dealDamage(battle, { source: c, target: v, base: base * rate, rate: 1, type: DamageType.INDIRECT, skillTag: TAG + what });
+  await dealDamage(battle, { source: c, target: v, base, rate: 1, type: DamageType.INDIRECT, skillTag: TAG + what });
 }
 const hpBased = (c: Entity, v: Entity, pct: number): number => Math.min(v.maxHp * pct, c.prop("atk") * CHIN.hpCapAtk);
-/** Tick base with the L3 DEF rescale (same as `indirect`). */
-function tickBase(c: Entity, v: Entity, n: number): number {
-  const def = Math.max(0, v.prop("def"));
-  const cut = Math.max(0, def - CHIN.defPerStack * poisonStacks(v));
-  return hpBased(c, v, CHIN.tick[Math.min(CHIN.cap, n)] ?? 0) * (300 + def) / (300 + cut);
+const TICK_TAG = STATUS_TICK_TAG + "285";
+const tickBase = (c: Entity, v: Entity, n: number): number => hpBased(c, v, CHIN.tick[Math.min(CHIN.cap, n)] ?? 0);
+
+/** L3: each 毒羽 stack on the target counts as -50 DEF for Chin's indirect damage. */
+function onChinIndirect(ctx: any): void {
+  const v: Entity | undefined = ctx?.input?.target, res = ctx?.result, tag = String(ctx?.input?.skillTag ?? "");
+  if (!v || res?.type !== DamageType.INDIRECT || (tag !== TICK_TAG && !tag.startsWith(TAG)) || !(Number(res.defenseMultiplier) < 1)) return;
+  const n = poisonStacks(v);
+  if (n > 0) setCountedDef(ctx, countedDef(res) - CHIN.defPerStack * n);
 }
 
 /** n 毒羽 on `v` (one contest). At 5 stacks the L5 overflow strikes instead. */
@@ -90,7 +92,7 @@ function damageHook(x: any): any {
   if (x?.id === "285_01") return {
     kind: "CHIN_FEATHER",
     run: async (battle: any, c: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== c.teamId ? primary : aliveEnemies(battle, c)[0];
+      const v = primary?.alive && isVictim(c, primary) ? primary : aliveEnemies(battle, c)[0];
       if (!v) return;
       hurt.push(v);
       const ratio = Number(x.damage?.[0]?.ratioMax ?? x.damage?.[0]?.ratio ?? 100);
@@ -103,7 +105,7 @@ function damageHook(x: any): any {
   if (x?.id === "285_03") return {
     kind: "CHIN_CORRODE",
     run: async (battle: any, c: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== c.teamId ? primary : aliveEnemies(battle, c)[0];
+      const v = primary?.alive && isVictim(c, primary) ? primary : aliveEnemies(battle, c)[0];
       if (!v) return;
       hurt.push(v);
       await applyPoison(battle, c, v, CHIN.corrodeStacks, x.name);
@@ -171,6 +173,7 @@ function install(battle: any, entities: Entity[]): Installed {
     out.push({ entityId: c.id, mechanic: "毒羽 (stack-level max-HP tick, cap 280% ATK, −50 DEF per stack, overflow 30%) · 毒之华 retaliation · 毒蚀 consume + free 毒之华 · KB AI" });
   }
   // 毒羽 tick (outlives Chin: the stacks keep their source).
+  registerPierce(battle, "betting:285:def", onChinIndirect);
   ensureGlobalHandler(battle, "betting:285:tick", EV.TURN_START, async (ctx: any) => {
     const v: Entity | undefined = ctx?.actor;
     if (!v?.alive) return;
@@ -178,7 +181,7 @@ function install(battle: any, entities: Entity[]): Installed {
       const c = entity(battle, st.sourceId);
       if (!c) continue;
       const n = st.stacks;
-      await dealDamage(battle, { source: c, target: v, base: tickBase(c, v, n), rate: 1, type: DamageType.INDIRECT, skillTag: STATUS_TICK_TAG + "285" });
+      await dealDamage(battle, { source: c, target: v, base: tickBase(c, v, n), rate: 1, type: DamageType.INDIRECT, skillTag: TICK_TAG });
       if (!v.statuses.includes(st)) continue;
       const after = setStackedStatus(v, poisonDef(), n - 1, CHIN.cap, c.id, []);
       battle.trace.push({ t: "STACKS_CONSUMED", id: v.id, status: POISON_ID, name: "毒羽", from: n, to: after, reason: "TURN_START", skill: "毒羽" });

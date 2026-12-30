@@ -33,7 +33,7 @@ import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import { targetableFoes, foeUnits,
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, noteValue, setNote, applyContested,
-  untargetableInBetting, shiftBar, controlsOn, clearControls, setStackedStatus, stacksOn, entityById,
+  untargetableInBetting, shiftBar, controlsOn, clearControls, setStackedStatus, stacksOn, entityById, isVictim
 } from "./betting-shared.ts";
 
 export const ENMA = Object.freeze({
@@ -91,7 +91,7 @@ const strike = (battle: any, m: Entity, v: Entity, ratio: number, name: string) 
     battle.damage(m, v, m.prop("atk") * ratio / 100, DamageType.NORMAL, 1, null));
 
 const pickTarget = (battle: any, m: Entity, primary?: Entity): Entity | null =>
-  primary?.alive && primary.teamId !== m.teamId ? primary : enemiesOf(battle, m)[0] ?? null;
+  primary?.alive && isVictim(m, primary) ? primary : enemiesOf(battle, m)[0] ?? null;
 
 /** 安魂鬼域: single hit, morph, AoE Eyes, L5 fallback Eye. */
 export async function realm(battle: any, m: Entity, v: Entity, x: any): Promise<void> {

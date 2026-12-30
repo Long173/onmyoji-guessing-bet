@@ -546,7 +546,7 @@ export class Presenter {
         lines.push({ label: "Reason", value: String(fr.reason ?? "—") });
         return { kind: "OTHER", actor: nm(fr.id), skill: fr.skill, lines, code: fr.t };
       case "GOLDFISH_RAGE":
-        lines.push({ label: "Goldfish counter", value: "鱼之怒 → all enemies (every " + String(fr.every ?? 8) + " enemy turns)", tone: "resist" });
+        lines.push({ label: "Goldfish counter", value: "金鱼·反击 → all enemies (every " + String(fr.every ?? 8) + " enemy turns)", tone: "resist" });
         return { kind: "OTHER", actor: nm(fr.actor), skill: fr.skill, lines, code: fr.t };
       /** 鲸汐千姬 / 云外镜 (battle-lab/compile/betting-senhime.ts, betting-ungaikyo.ts) */
       case "SEA_FROST_STORE":

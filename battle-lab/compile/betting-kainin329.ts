@@ -7,7 +7,7 @@
 // the follow-ups, the +50% belongs to the Stealth before the ambush.
 // Before this module: 影出 hit every enemy for 80% + 120% with every cast and no Weakness effect; 影回 did nothing; 潜影 was an
 // immediate 100% hit without guard, ambush, stats or bar.
-//   影出 (329_01) · 100% ATK (L5) ignoring 40% DEF, then +1 Weakness (max 3) on the target. A target that already has 3: all
+//   影出 (329_01) · 100% ATK (L5) ignoring 40% DEF, then +1 Weakness (max 3) on the target. The attack that brings it to 3: all
 //        consumed, 120% ATK on every enemy instead, no enemy souls / passives.
 //   影回 (329_02, passive) · after her normal attack 30% (L2) to repeat it on the same target, at most 3 times (L4) per target;
 //        Weakness consumed => a normal attack on another random enemy (new target, new limit). L5: 30% for +1 Weakness on an
@@ -17,7 +17,8 @@
 //        confuse it 1 turn, then +50% bar (L3). Stealth: follow-up chance +50% until her next attack ends (L5).
 //   AI (hand-written, the KB cast row did not compile) · Stealth up => 影出, else 潜影. KB target rows compiled, kept.
 // Readings (unverified — listed in the coverage note):
-//   · The attack on a target that already has 3 stacks consumes them (not the attack that adds the third one).
+//   · The attack that would add the third stack is itself the burst (user ruling 2026-12-24); a target brought to 3 by the L5
+//     turn-end Weakness bursts at the next attack on it.
 //   · The 120% hit replaces the first sentence: it does not ignore DEF, and the 影出 upgrades do not raise it.
 //   · "Another" enemy: with no other enemy left there is no free attack, only the normal repeat roll.
 //   · The guard ends with her Stealth; both last through her next turn. The guard is hidden from enemies, hence undispellable.
@@ -31,14 +32,14 @@ import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, setStackedStatus, stacksOn, noteValue,
   setNote, targetableFoes, shiftBar, entityById, applyContested, passiveSuppressed, untargetableInBetting, withEnemiesSuppressed,
-  STATUS_TICK_TAG,
+  STATUS_TICK_TAG, isVictim
 } from "./betting-shared.ts";
 import { installTurnTracker, inOwnTurn, currentSkillOf } from "./betting-scope.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 
 export const KAININ = Object.freeze({
   basicRatio: 100, defIgnore: 0.4, burstRatio: 120, weakCap: 3, repeat: 0.3, repeatMax: 3, turnWeak: 0.3,
-  ambushRatio: 100, confuse: 1, confuseTurns: 1, bar: 0.5, res: 30, spd: 30, stealthTurns: 1, stealthRepeat: 0.5,
+  ambushRatio: 100, confuse: 1, confuseTurns: 1, bar: 0.5, res: 0.3, spd: 30, stealthTurns: 1, stealthRepeat: 0.5,
 });
 /** Safety stop of the endless chain (normal attacks started by one normal attack). */
 const CHAIN_LIMIT = 60;
@@ -116,11 +117,11 @@ async function burstAll(battle: any, k: Entity, v: Entity, name: string, hurt: E
 
 async function shadowStrike(battle: any, k: Entity, x: any, hurt: Entity[], primary?: Entity): Promise<void> {
   burst.delete(k);
-  const v = primary?.alive && primary.teamId !== k.teamId ? primary : targetableFoes(battle, k)[0];
+  const v = primary?.alive && isVictim(k, primary) ? primary : targetableFoes(battle, k)[0];
   if (!v) return;
   const name = x.name ?? BASIC;
   const marks = isKainin(k) && runsWeakness(battle, k);
-  if (marks && weaknessOn(v, k) >= KAININ.weakCap) return burstAll(battle, k, v, name, hurt);
+  if (marks && weaknessOn(v, k) + 1 >= KAININ.weakCap) return burstAll(battle, k, v, name, hurt);
   if (!hurt.includes(v)) hurt.push(v);
   const ratio = Number(x.damage?.[0]?.ratioMax ?? KAININ.basicRatio) / 100;
   await battle.withinResolution({ id: "HIT:" + name + "#1", type: "HIT" }, async () => {

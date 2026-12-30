@@ -33,7 +33,7 @@ import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, noteValue, setNote, setStackedStatus,
-  stacksOn, untargetableInBetting,
+  stacksOn, untargetableInBetting, isVictim
 } from "./betting-shared.ts";
 
 export const UBUME354 = Object.freeze({
@@ -83,7 +83,7 @@ export async function swordLight(battle: any, u: Entity, primary: Entity | undef
     if (r?.isCrit) crits++;
     if (!v.alive) kills++;
   }
-  let t = primary?.alive && primary.teamId !== u.teamId ? primary : null;
+  let t = primary?.alive && isVictim(u, primary) ? primary : null;
   if (!t) {
     const left = enemiesOf(battle, u);
     t = left.reduce<Entity | null>((m, e) => (!m || e.hp > m.hp ? e : m), null);
@@ -112,7 +112,7 @@ function damageHook(x: any): any {
   return {
     kind: "UBUME354_INK_WIND",
     run: async (battle: any, u: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== u.teamId ? primary : enemiesOf(battle, u)[0];
+      const v = primary?.alive && isVictim(u, primary) ? primary : enemiesOf(battle, u)[0];
       if (!v) return;
       if (isUbume354(u)) {
         const n = basicsOf(u);

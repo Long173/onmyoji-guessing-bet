@@ -32,7 +32,7 @@ import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV } from "../kernel/types.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import { bettingActive, isSummonUnit, skillById, registerOwnerHandler, shiftBar, applyContested,
-  untargetableInBetting } from "./betting-shared.ts";
+  untargetableInBetting, isVictim } from "./betting-shared.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 import { inOwnTurn, currentSkillOf } from "./betting-scope.ts";
 
@@ -73,7 +73,7 @@ function ram(x: any): Hook {
   return {
     kind: "MOUBA215_RAM",
     run: async (battle, m, hurt, primary) => {
-      const v = primary?.alive && primary.teamId !== m.teamId ? primary : targetable(battle, m)[0];
+      const v = primary?.alive && isVictim(m, primary) ? primary : targetable(battle, m)[0];
       if (!v) return;
       if (!hurt.includes(v)) hurt.push(v);
       await hitOnce(battle, m, v, Number(x.damage?.[0]?.ratioMax ?? MOUBA.ramRatio) / 100, "HIT:" + name + "#1");

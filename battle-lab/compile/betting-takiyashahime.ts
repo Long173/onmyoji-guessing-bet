@@ -12,6 +12,8 @@
 // Before this module: Radiant Sever 125% and Shadowless Setting Sun 12/24/136% on every enemy (generated IR patch) were
 // right; Moon Arcana did nothing (its sentence was unparsed), the second form and all four effects did not exist.
 //   曜断 Radiant Sever (338_01) · 125% ATK (L5, compiled, kept). Not a Moon Arcana attack (no effect applies).
+//        Awakened (vdlonmyoji 3381 awake "战斗开始时获得5层新月祝福"): 5 stacks at battle start; the stack effect is only on
+//        the Vietnamese page above: each +20% crit RES (critRes); at her turn end 1 stack becomes +20% damage dealt.
 //   月之奥义 Moon Arcana (338_02, 0 onibi, cooldown 2 - 1 (L5) = 1 of her turns) · switches the form of her skill 3 and
 //        attaches ONE effect: 侵掠 Plunder (ignores 180 DEF of a target above 50% HP), 飞流 Flowing Stream (L2: each attack
 //        dispels 1 buff of the target, none ⇒ the target's bar -5%), 风疾 Swift Wind (L3: +30% damage to a target below
@@ -33,14 +35,13 @@
 //   · Plunder / Swift Wind read the target's HP ratio before each hit; exactly 50% gets neither.
 //   · Flowing Stream: once per target per cast (at its first hit), not per hit; bar push 5%.
 //   · Immovable: Moon's Protection granted at each Moon Arcana cast under Immovable, 1 bearer turn (+1 in her own turn).
-// Not modelled: the L5 "Tân Nguyệt Chúc Phúc" crit-RES stacks of Radiant Sever in the Vietnamese page (absent from the
-// KB 338_01 text, whose L5 line is only "伤害增加至125%").
+//   · 新月祝福: the converted damage stacks last for the battle; the conversion runs at the end of her own turns.
 import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import { dealDamage } from "../kernel/damage.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
-import { bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, noteValue, setNote, shiftBar,
+import { bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, noteValue, setNote, shiftBar, setStackedStatus, stacksOn,
   untargetableInBetting } from "./betting-shared.ts";
 import { installTurnTracker, inOwnTurn } from "./betting-scope.ts";
 import { dispelOneBuff } from "./betting-koi.ts";
@@ -50,6 +51,7 @@ export const TAKI = Object.freeze({
   moonHits: 5, moonRatio: 63, // 胧月无眠 L5 (onmyojicltl)
   plunderDef: 180, hpLine: 0.5, swiftBonus: 0.3, streamPush: 0.05, protectTurns: 1,
   cooldown: 1,                // 2 turns, L5 -1
+  blessings: 5, blessCritRes: 0.2, blessDmg: 0.2,
   singleFoes: 1,              // user: single form only when exactly 1 living non-summon enemy remains
 });
 export type Form = "SUN" | "MOON";
@@ -58,11 +60,18 @@ const EFFECTS: readonly Effect[] = ["PLUNDER", "STREAM", "SWIFT", "IMMOVABLE"];
 const EFFECT_NAME: Record<Effect, string> = { PLUNDER: "侵掠", STREAM: "飞流", SWIFT: "风疾", IMMOVABLE: "不动" };
 const SUN = "残阳无影", MOON = "胧月无眠", ARCANA = "月之奥义";
 export const PROTECT_ID = "bet:3382_1";
+export const BLESS_ID = "338_blessing";
+export const BLESS_DMG_ID = "338_blessing_dmg";
 const N_FORM = "taki338:form=", N_EFFECT = "taki338:effect=", N_CD = "taki338:cd=";
 const DEF_CONSTANT = 300;   // kernel/damage.ts defenseMultiplier = 300 / (300 + def)
 
 const protectDef = () => markDef({ id: PROTECT_ID, name: "月之庇护", category: StatusCategory.BUFF_MARK, durationPolicy: "TARGET_TURN",
   immuneTo: ["CONTROL"], consumeOnImmune: true, desc: "【增益、印记】可抵挡1次控制效果。" } as any, StatusBook);
+
+const blessDef = () => markDef({ id: BLESS_ID, name: "新月祝福", category: StatusCategory.BUFF_MARK, durationPolicy: "GLOBAL",
+  desc: "【增益、印记】每层提升20%暴击抵抗；回合结束时，1层转化为提升20%伤害。" }, StatusBook);
+const blessDmgDef = () => markDef({ id: BLESS_DMG_ID, name: "新月祝福·增伤", category: StatusCategory.BUFF_MARK, durationPolicy: "GLOBAL",
+  desc: "由新月祝福转化：每层提升20%伤害。" }, StatusBook);
 
 export const isTakiyasha = (e: Entity): boolean => !isSummonUnit(e) && !!skillById(e, "338_02") && !!skillById(e, "338_03");
 export const formOf = (e: Entity): Form => (noteValue(e, N_FORM) === "MOON" ? "MOON" : "SUN");
@@ -204,6 +213,18 @@ function afterCast(battle: any, self: Entity, x: any): boolean {
   return false;
 }
 
+function setBlessing(battle: any, t: Entity, n: number): void {
+  setStackedStatus(t, blessDef(), n, TAKI.blessings, t.id, [{ prop: "critRes", value: TAKI.blessCritRes, mode: "FIXED" }]);
+  const dmg = setStackedStatus(t, blessDmgDef(), TAKI.blessings - n, TAKI.blessings, t.id, [{ prop: "dmgDealtB", value: TAKI.blessDmg, mode: "FIXED" }]);
+  battle.trace.push({ t: "STACKS_SET", id: t.id, status: BLESS_ID, name: "新月祝福", to: n, converted: dmg, skill: "曜断" });
+}
+
+/** Her turn end: 1 新月祝福 stack becomes +20% damage dealt. */
+function convertBlessing(battle: any, t: Entity): void {
+  const n = stacksOn(t, BLESS_ID, t.id);
+  if (n > 0) setBlessing(battle, t, n - 1);
+}
+
 function tick(t: Entity): void {
   const cd = switchCooldown(t);
   if (cd > 0) setNote(t, N_CD, cd > 1 ? cd - 1 : null);
@@ -224,9 +245,14 @@ function install(battle: any, entities: Entity[]): Installed {
   for (const t of units) {
     registerOwnerHandler(battle, "betting:338:arcana-dmg:" + t.id, t.id, EV.BEFORE_DAMAGE, (ctx: any) => onBeforeDamage(t, ctx), "ALL", { passive: false });
     registerOwnerHandler(battle, "betting:338:turn-end:" + t.id, t.id, EV.TURN_END, (ctx: any) => {
-      if (bettingActive() && ctx?.actor?.id === t.id) tick(t);
+      if (!bettingActive() || ctx?.actor?.id !== t.id) return;
+      tick(t);
+      convertBlessing(battle, t);
     }, "SELF", { passive: false });
-    out.push({ entityId: t.id, mechanic: "月之奥义 switch (cooldown 1, folded into skill 3): 残阳无影 12/24/136% all or 胧月无眠 5 × 63% single · one effect: 侵掠 ignore 180 DEF (>50% HP) / 飞流 dispel 1 buff or -5% bar / 风疾 +30% (<50% HP) / 不动 no soul trigger + Moon's Protection 1 turn" });
+    registerOwnerHandler(battle, "betting:338:blessing:" + t.id, t.id, EV.BATTLE_START, () => {
+      if (!t.hasStatus(BLESS_ID) && !t.hasStatus(BLESS_DMG_ID)) setBlessing(battle, t, TAKI.blessings);
+    }, "SELF", { passive: false });
+    out.push({ entityId: t.id, mechanic: "月之奥义 switch (cooldown 1, folded into skill 3): 残阳无影 12/24/136% all or 胧月无眠 5 × 63% single · one effect: 侵掠 ignore 180 DEF (>50% HP) / 飞流 dispel 1 buff or -5% bar / 风疾 +30% (<50% HP) / 不动 no soul trigger + Moon's Protection 1 turn · 5 新月祝福 (20% crit RES each, 1 per turn end becomes +20% damage)" });
   }
   return out;
 }

@@ -31,7 +31,7 @@ import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import { GameMath } from "../kernel/gamemath.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler,
-  ensureGlobalHandler, setStackedStatus, shiftBar, clearControls,
+  ensureGlobalHandler, setStackedStatus, shiftBar, clearControls, isVictim
 } from "./betting-shared.ts";
 
 export const NYUNAI = Object.freeze({
@@ -229,7 +229,7 @@ export function peckHook(x: any): Hook | null {
   return {
     kind: "SPARROW_PECK",
     run: async (battle, self, hurt, primary) => {
-      const t = primary?.alive && primary.teamId !== self.teamId ? primary : aliveEnemies(battle, self)[0];
+      const t = primary?.alive && isVictim(self, primary) ? primary : aliveEnemies(battle, self)[0];
       if (!t) return;
       hurt.push(t);
       await battle.withinResolution({ id: "HIT:" + x.name + "#1", type: "HIT" }, async () => {

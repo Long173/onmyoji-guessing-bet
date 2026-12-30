@@ -16,7 +16,7 @@ import type { Entity } from "../kernel/entity.ts";
 import { DamageType, EV, StatusCategory, TurnType } from "../kernel/types.ts";
 import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
-import { bettingActive, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, untargetableInBetting } from "./betting-shared.ts";
+import { bettingActive, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, untargetableInBetting, isVictim } from "./betting-shared.ts";
 
 export const MANNENDAKE = Object.freeze({ basicRatio: 125, challenge: 0.3, counter: 0.6, selfCounter: 1, atkShare: 0.15, turns: 2 });
 
@@ -44,7 +44,7 @@ function fluteHook(x: any): Hook | null {
   return {
     kind: "SWORD_FLUTE",
     run: async (battle, m, hurt, primary) => {
-      const target = primary?.alive && primary.teamId !== m.teamId ? primary : battle.enemiesOf(m.teamId).find((v: Entity) => v.alive);
+      const target = primary?.alive && isVictim(m, primary) ? primary : battle.enemiesOf(m.teamId).find((v: Entity) => v.alive);
       if (!target) return;
       hurt.push(target);
       await battle.withinResolution({ id: "HIT:" + x.name + "#1", type: "HIT" }, async () => {

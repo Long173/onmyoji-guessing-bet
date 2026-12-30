@@ -30,9 +30,10 @@ import { StatusBook } from "../kernel/status.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, noteValue, setNote,
-  setStackedStatus, stacksOn, shiftBar, targetableFoes, untargetableInBetting,
+  setStackedStatus, stacksOn, shiftBar, targetableFoes, untargetableInBetting, isVictim
 } from "./betting-shared.ts";
 import { installTurnTracker, inOwnTurn } from "./betting-scope.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const ZENITSU = Object.freeze({
   basicRatio: 125, hitRatio: 64, lastRatio: 256, perMissing: 0.25,
@@ -152,9 +153,9 @@ async function sixfold(battle: any, z: Entity, primary: Entity, x: any, hurt: En
     const foes = targetableFoes(battle, z);
     if (!foes.length || !z.alive) return;
     battle.rng.expect("zenitsu386_hit");
-    await strike(battle, z, battle.rng.pick(foes) ?? foes[0], ZENITSU.hitRatio * bonus, x, hit, hurt);
+    await strike(battle, z, randomHitTarget(battle, z, battle.rng.pick(foes) ?? foes[0]), ZENITSU.hitRatio * bonus, x, hit, hurt);
   }
-  if (stacks > 0 && primary.alive && z.alive) await strike(battle, z, primary, ZENITSU.lastRatio * bonus, x, stacks, hurt);
+  if (stacks > 0 && primary.alive && z.alive) await strike(battle, z, randomHitTarget(battle, z, primary), ZENITSU.lastRatio * bonus, x, stacks, hurt);
 }
 
 function damageHook(x: any): Hook | null {
@@ -166,7 +167,7 @@ function damageHook(x: any): Hook | null {
         battle.trace.push({ t: "SKILL_LOCKED", actor: z.id, skill: x.name, reason: "未处于雷之呼吸状态" });
         return;
       }
-      const v = primary?.alive && primary.teamId !== z.teamId ? primary : targetableFoes(battle, z)[0];
+      const v = primary?.alive && isVictim(z, primary) ? primary : targetableFoes(battle, z)[0];
       if (!v) return;
       if (x.id === "386_01") await strike(battle, z, v, ZENITSU.basicRatio, x, 1, hurt);
       else await sixfold(battle, z, v, x, hurt);

@@ -76,7 +76,7 @@ sec("[1] Basic: 100% ATK, 40% DEF ignored, Weakness, burst");
 {
   const { b, k, foes } = await match(RED(), FOES3());
   script(b, never);
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 1; i <= 2; i++) {
     const mk = b.trace.length;
     await cast(b, k, "329_01", foes[0]);
     const tr = since(b, mk), hit = amount(dmgOn(tr, k, foes[0]));
@@ -86,7 +86,7 @@ sec("[1] Basic: 100% ATK, 40% DEF ignored, Weakness, burst");
   const mk = b.trace.length;
   await cast(b, k, "329_01", foes[0]);
   const tr = since(b, mk);
-  ok("4th attack: 120% on every enemy, DEF not ignored", foes.every((f: any) => dmgOn(tr, k, f).some((t: any) => near(Number(t.final), k.prop("atk") * 1.2 * DEFM(f.prop("def")), 1))));
+  ok("3rd attack: 120% on every enemy, DEF not ignored", foes.every((f: any) => dmgOn(tr, k, f).some((t: any) => near(Number(t.final), k.prop("atk") * 1.2 * DEFM(f.prop("def")), 1))));
   ok("Weakness consumed", M.weaknessOn(foes[0], k) === 0);
   const free = foes.slice(1).filter((f: any) => dmgOn(tr, k, f).length === 2);
   ok("then one normal attack on another enemy (+1 Weakness there)", free.length === 1 && dmgOn(tr, k, foes[0]).length === 1 && M.weaknessOn(free[0], k) === 1);
@@ -112,7 +112,7 @@ sec("[2] Follow-ups");
   let mk = b.trace.length;
   await cast(b, k, "329_01", foes[0]);
   let tr = since(b, mk);
-  // 1st + 2 repeats = 3 stacks, 3rd repeat bursts, then other enemies: chain goes on (3 attacks + burst each) until the safety stop
+  // 1st + 1 repeat = 2 stacks, 2nd repeat bursts, then other enemies: chain goes on (2 attacks + burst each) until the safety stop
   ok("all rolls succeed: chain crosses to other enemies", foes.every((f: any) => dmgOn(tr, k, f).length > 3));
   const steps = tr.filter((t: any) => t.t === "PASSIVE_PROC" && t.skill === "影回");
   ok("at most 3 repeats per target, chain is bounded", steps.length <= 60 && steps.every((t: any) => t.repeats <= 3), String(steps.length));
@@ -165,7 +165,7 @@ sec("[4] Stealth, guard, ambush");
   allies[2].hp = allies[2].maxHp * 0.1;
   await b.runTurn(k, "NORMAL");
   ok("AI without Stealth: 潜影 on the ally below 20% HP", !!status(allies[2], M.GUARD_ID) && M.hasStealth(k));
-  ok("+30 SPD, +30% effect RES", near(k.prop("spd") - spd, 30) && near(k.prop("efr") - efr, 30));
+  ok("+30 SPD, +30% effect RES", near(k.prop("spd") - spd, 30) && near(k.prop("efr") - efr, 0.3));
   ok("repeat chance 80%", near(M.repeatChance(k), 0.8));
   // attack on another ally: nothing
   await cast(b, foes[0], "203_01", allies[1]);

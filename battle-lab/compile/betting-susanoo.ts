@@ -24,7 +24,7 @@
 import type { Entity } from "../kernel/entity.ts";
 import { DamageType } from "../kernel/types.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
-import { bettingActive, isSummonUnit, skillById, untargetableInBetting } from "./betting-shared.ts";
+import { bettingActive, isSummonUnit, skillById, untargetableInBetting, isVictim } from "./betting-shared.ts";
 
 export const SUSANOO = Object.freeze({
   ultRatio: 80, ultHits: 6, // 389_03 L5
@@ -53,7 +53,7 @@ function damageHook(x: any): any {
   return {
     kind: "SUSANOO_MYRIAD_THUNDERS",
     run: async (battle: any, u: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== u.teamId ? primary : foesOf(battle, u)[0];
+      const v = primary?.alive && isVictim(u, primary) ? primary : foesOf(battle, u)[0];
       if (!v) return;
       const spirit = isSusanoo(u);   // never protected by a thunder shield in betting (reading)
       const ratio = Number(x.damage?.[0]?.ratioMax ?? SUSANOO.ultRatio) + (spirit ? SUSANOO.spiritRatio : 0);

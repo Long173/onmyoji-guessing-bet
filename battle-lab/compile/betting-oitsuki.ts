@@ -141,6 +141,7 @@ async function glowExpired(battle: any, o: Entity, m: Entity): Promise<void> {
     const st = pool.find(s => isControlDef(s.def)) ?? pool[0];
     if (st && m.dispel(st.def.id)) {
       battle.trace.push({ t: "STATUS_REMOVE", id: m.id, status: st.def.id, name: st.def.name, by: "DISPEL", side: "ALLY", what: isControlDef(st.def) ? "CONTROL" : "DEBUFF", src: o.id, skill: "集落光" });
+      battle.queueEvent(EV.STATUS_REMOVE, { battle, entity: m, status: st.def.id, name: st.def.name, by: "DISPEL", side: "ALLY", what: isControlDef(st.def) ? "CONTROL" : "DEBUFF", src: o.id, skill: "集落光" }, m.id, m.teamId);
     }
   }
   if (hasLevelLine(x, /提升目标30%攻击与30点速度/)) {

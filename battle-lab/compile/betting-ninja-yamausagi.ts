@@ -41,8 +41,9 @@ import { GOAL } from "../kernel/timeline.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, shiftBar, applyContested, registerOwnerHandler, ensureGlobalHandler,
-  setStackedStatus, stacksOn, noteValue, setNote, controlsOn, untargetableInBetting, PERSIST,
+  setStackedStatus, stacksOn, noteValue, setNote, controlsOn, untargetableInBetting, PERSIST, isVictim
 } from "./betting-shared.ts";
+import { registerPierce, setCountedDef } from "./betting-pierce.ts";
 import { bearerTurnControl } from "./betting-fengyang.ts";
 import { installTurnTracker, inOwnTurn } from "./betting-scope.ts";
 
@@ -136,9 +137,7 @@ function onBeforeDamage(battle: any, ctx: any): void {
   if (!src || !dst || !res || detonating.get(battle) !== src.id) return;
   const old = Number(res.defenseMultiplier), def = Math.max(0, dst.prop("def"));
   if (!(old > 0 && old < 1 && def > 0)) return;
-  const next = 300 / (300 + Math.max(0, def - NINJA_USAGI.bombDefIgnore));
-  res.final *= next / old;
-  res.defenseMultiplier = next;
+  setCountedDef(ctx, def - NINJA_USAGI.bombDefIgnore);
 }
 
 const SNAP = new WeakMap<object, Map<number, number>>();
@@ -204,7 +203,7 @@ function frenzy(x: any): Hook | null {
       const efhTurns = NINJA_USAGI.efhTurns + (inOwnTurn(battle, y) ? 1 : 0);
       y.addStatus(ed, y.id, 1, efhTurns, [{ prop: "efh", value: NINJA_USAGI.efhUp, mode: "FIXED" }], 1);
       battle.trace.push({ t: "STATUS_APPLY", src: y.id, dst: y.id, status: EFH_ID, name: ed.name, category: ed.category, duration: efhTurns, ref: EFH_ID, known: true, skill: name, note: "L2 Effect HIT +30%" });
-      const t = primary && primary.alive && primary.teamId !== y.teamId ? primary : null;
+      const t = primary && primary.alive && isVictim(y, primary) ? primary : null;
       if (t) {
         await applyContested(battle, y, t, bearerTurnControl("morph"), NINJA_USAGI.morphP,
           NINJA_USAGI.morphTurns + (inOwnTurn(battle, t) ? 1 : 0), [], { skill: name, ref: "CONTROL:morph" });
@@ -260,7 +259,7 @@ function install(battle: any, entities: Entity[]): Installed {
   dreamDef(); danceDef(); resDownDef(); efhDef();
   installTurnTracker(battle);
   ensureGlobalHandler(battle, "betting:377:bombs", EV.TURN_START, (ctx: any) => onTurnStart(battle, ctx));
-  ensureGlobalHandler(battle, "betting:377:def-ignore", EV.BEFORE_DAMAGE, (ctx: any) => onBeforeDamage(battle, ctx));
+  registerPierce(battle, "betting:377:def-ignore", (ctx: any) => onBeforeDamage(battle, ctx));
   if (!SNAP.has(battle)) SNAP.set(battle, posNow(battle));
   const sides = new Set<number>();
   for (const y of ys) {

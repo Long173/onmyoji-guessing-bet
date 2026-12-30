@@ -30,7 +30,7 @@ import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler, isControlDef,
-  setStackedStatus, stacksOn, controlsOn, clearControls, shiftBar, withEnemiesSuppressed, atkForTargeting,
+  setStackedStatus, stacksOn, controlsOn, clearControls, shiftBar, withEnemiesSuppressed, atkForTargeting, isVictim
 } from "./betting-shared.ts";
 
 export const SUZU602 = Object.freeze({
@@ -123,7 +123,7 @@ async function heavenlyFire(battle: any, s: Entity, hurt: Entity[], primary?: En
   await withEnemiesSuppressed(battle, s, { soul: true, passive: false }, async () => {
     await aoe(battle, s, "天火破妄", SUZU602.breakRatio, SUZU602.breakHits, hurt);
     const foes = enemies(battle, s);
-    const t = primary && primary.alive && primary.teamId !== s.teamId ? primary
+    const t = primary && primary.alive && isVictim(s, primary) ? primary
       : foes.length ? foes.reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a)) : null;
     if (!t || !s.alive) return;
     if (!hurt.includes(t)) hurt.push(t);

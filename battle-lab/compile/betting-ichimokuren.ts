@@ -28,7 +28,7 @@ import { applyStatSteal } from "../kernel/steal.ts";
 import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
-  bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, shiftBar, isDebuffOrControl, atkForTargeting,
+  bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, shiftBar, isDebuffOrControl, atkForTargeting, isVictim
 } from "./betting-shared.ts";
 import { inOwnTurn } from "./betting-scope.ts";
 
@@ -124,7 +124,7 @@ function windBreak(x: any): Hook | null {
   return {
     kind: "WIND_BREAK",
     run: async (battle, i, hurt, primary) => {
-      const t = primary && primary.alive && primary.teamId !== i.teamId ? primary : enemies(battle, i)[0];
+      const t = primary && primary.alive && isVictim(i, primary) ? primary : enemies(battle, i)[0];
       if (!t) return;
       if (!hurt.includes(t)) hurt.push(t);
       const ratio = Number(x.damage?.[0]?.ratioMax ?? x.damage?.[0]?.ratio ?? ICHIMOKUREN.s1Ratio) / 100;

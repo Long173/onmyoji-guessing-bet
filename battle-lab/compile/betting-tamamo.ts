@@ -14,7 +14,7 @@
 import type { Entity } from "../kernel/entity.ts";
 import { DamageType } from "../kernel/types.ts";
 import type { BettingKit } from "./betting-m7.ts";
-import { bettingActive, isSummonUnit, skillById } from "./betting-shared.ts";
+import { bettingActive, isSummonUnit, skillById, isVictim } from "./betting-shared.ts";
 
 export const TAMAMO = Object.freeze({ foxRatio: 389, fallRatio: 195, chainStep: 0.2, lowHp: 0.5 });
 
@@ -54,7 +54,7 @@ function damageHook(x: any): any {
     run: async (battle: any, t: Entity, hurt: Entity[], primary?: Entity) => {
       let ir = x;
       let mult = 1, step = 0;
-      let target: Entity | null = primary?.alive && primary.teamId !== t.teamId ? primary : chainTarget(battle, t);
+      let target: Entity | null = primary?.alive && isVictim(t, primary) ? primary : chainTarget(battle, t);
       let killed = await sorcery(battle, t, ir, target, mult, hurt, x.name);
       if (!isTamamo300(t)) return;
       while (killed && t.alive && aliveEnemies(battle, t).length) {

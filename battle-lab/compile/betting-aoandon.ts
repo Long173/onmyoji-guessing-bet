@@ -7,7 +7,8 @@
 //       side gains it). The compiled IR had an unconditional "+1 onibi" (orb.gain 1 from "吸取1点鬼火") and no drain.
 //   明灯 (266_02, exclusive) · at the start of another allied SHIKIGAMI's turn (summons excluded): chance
 //       40% − 3% per onibi her side has (L5) to give it 明灯 (2665_1) until that turn ends: skills cast that turn cost
-//       no onibi (bettingCostOf via KIT.cost), and each onibi her side still holds raises that cast's damage by 5%.
+//       no onibi (bettingCostOf via KIT.cost), and each onibi her side still holds raises that cast's damage by 5%
+//       (not a basic attack: user ruling 2026-12-24).
 //       Removed when Aoandon dies. A passive: 压制 stops the grant.
 //   吸魂灯 (266_03, 3 onibi) · 190% ATK to all enemies, 30% chance per enemy hit to drain 1 onibi (same fix as 幽光);
 //       then, for each onibi her side holds over the enemy side, one extra TRUE damage hit on every enemy = 5% of that
@@ -24,7 +25,8 @@ import type { Entity } from "../kernel/entity.ts";
 import { EV, StatusCategory, DamageType } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
-import { bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, gainOrbs, drainOrbs, atkForTargeting } from "./betting-shared.ts";
+import { currentSkillOf } from "./betting-scope.ts";
+import { bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, gainOrbs, drainOrbs, atkForTargeting, isVictim } from "./betting-shared.ts";
 
 export const AOANDON = Object.freeze({ drain: 0.3, lampBase: 0.4, lampPerOrb: 0.03, lampDmgPerOrb: 0.05, trueRatio: 0.05, trueCapAtk: 1 });
 export const LAMP_ID = "2665_1";        // 明灯 (passive, until the turn ends)
@@ -68,7 +70,7 @@ function hits(x: any, lantern: boolean) {
     run: async (battle: any, self: Entity, _hurt: Entity[], primary?: Entity) => {
       // Damage hooks receive no target list: same scopes as the generic loop (幽光 single, 吸魂灯 all enemies).
       const pool: Entity[] = battle.enemiesOf(self.teamId);
-      const first = primary?.alive && primary.teamId !== self.teamId ? primary : pool[0];
+      const first = primary?.alive && isVictim(self, primary) ? primary : pool[0];
       const hurt: Entity[] = lantern ? [...new Set([first, ...pool].filter(Boolean))] as Entity[] : (first ? [first] : []);
       const slot = x.damage?.[0];
       const ratio = Number(slot?.ratioMax ?? slot?.ratio ?? 0) / 100;
@@ -142,10 +144,11 @@ function install(battle: any, entities: Entity[]): Installed {
     });
     out.push({ entityId: a.id, mechanic: "明灯 (40% − 3%/onibi at allied turn start: free skills, +5% damage per onibi) · 幽光 / 吸魂灯 30% onibi drain · 吸魂灯 true hits per onibi lead + L5 明灯 on the top-ATK ally" });
   }
-  // 明灯 damage bonus: +5% per onibi of the bearer's side (the status lasts the bearer's turn only).
+  // 明灯 damage bonus: +5% per onibi of the bearer's side (the status lasts the bearer's turn only), basic attacks excluded.
   if (seen.size) ensureGlobalHandler(battle, "betting:266:lamp-dmg", EV.BEFORE_DAMAGE, (ctx: any) => {
     const res = ctx?.result, src: Entity | undefined = ctx?.input?.source;
     if (!res || !src || res.ignoresModifiers || !(res.final > 0) || !src.hasStatus(LAMP_ID)) return;
+    if (/_01$/.test(String(currentSkillOf(battle, src)?.ir?.id ?? ""))) return;
     const orbs = battle.teams[src.teamId].orbs.current;
     if (!(orbs > 0)) return;
     const mul = 1 + AOANDON.lampDmgPerOrb * orbs;

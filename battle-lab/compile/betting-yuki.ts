@@ -34,7 +34,7 @@ import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, PERSIST, isSummonUnit, skillById, markDef, noteValue, setNote, registerOwnerHandler,
-  setStackedStatus, stacksOn,
+  setStackedStatus, stacksOn, isVictim
 } from "./betting-shared.ts";
 import { bettingHpScale } from "./betting-policies.ts";
 
@@ -147,7 +147,7 @@ function snowSlash(x: any): Hook | null {
   return {
     kind: "SNOW_SLASH",
     run: async (battle, y, hurt, primary) => {
-      let target: Entity | null = primary?.alive && primary.teamId !== y.teamId ? primary : lowestHp(aliveFoes(battle, y));
+      let target: Entity | null = primary?.alive && isVictim(y, primary) ? primary : lowestHp(aliveFoes(battle, y));
       const designated = target;
       const ratio = Number(x.damage?.[0]?.ratioMax ?? YUKI.slashRatio);
       let burst = false;

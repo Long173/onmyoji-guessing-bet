@@ -22,6 +22,7 @@ import { DamageType, EV, StatusCategory, TurnType } from "../kernel/types.ts";
 import { StatusBook, isActionPrevented } from "../kernel/status.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import { bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler } from "./betting-shared.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const SHIRO = Object.freeze({ guardRes: 0.4, guardTurns: 2, soulRatio: 1 });
 export const GUARD_ID = "2783_1";
@@ -60,7 +61,7 @@ async function afterCast(battle: any, self: Entity, x: any): Promise<boolean> {
     const pool = aliveEnemies(battle, self);
     if (!pool.length) break;
     battle.rng.expect("shiro278_soul_target#" + (++i));
-    const t: Entity = battle.rng.pick(pool) ?? pool[0];
+    const t: Entity = randomHitTarget(battle, d, battle.rng.pick(pool) ?? pool[0]);
     battle.trace.push({ t: "SUMMON_STRIKE", src: self.id, soulOf: d.id, target: t.id, skill: x.name, note: "魂魄（继承100%攻击）召唤时普攻" });
     await battle.withinResolution({ id: "HIT:魂魄#" + i, type: "HIT" }, async () => {
       await battle.damage(d, t, d.prop("atk") * SHIRO.soulRatio, DamageType.NORMAL, 1, null);

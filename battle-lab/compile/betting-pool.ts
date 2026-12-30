@@ -66,6 +66,69 @@
 //   · 化鲸 Bakekujira 324 (betting-bakekujira324.ts)
 //   · 蟹姬 Kanihime 335 (betting-kanihime335.ts)
 //   · 海忍 Kainin 329 (betting-kainin329.ts)
+//   · 神乐&定春 Kagura & Sadaharu 500 (betting-kagura-sadaharu500.ts)
+//   · 闻人翊悬 Wenren Yixuan 553 (betting-wenren-yixuan553.ts)
+//   · 龙吟铃鹿御前 Draconic Suzuka Gozen 568 (betting-draconic-suzuka568.ts)
+//   · 妖狐 Youko 254 (betting-youko254.ts)
+//   · 骁浪荒川之主 Waverider Lord Arakawa 334 (betting-waverider-arakawa334.ts)
+//   · 八岐大蛇 Orochi 325 (betting-orochi325.ts)
+//   · 纸舞 Kamimai 340 (betting-kamimai340.ts)
+//   · 海坊主 Umibozu 247 (betting-umibozu247.ts)
+//   · 两面佛 Ryomen 258 (betting-ryomen258.ts)
+//   · 本真三尾狐 Trueself Mio 559 (betting-trueself-mio559.ts)
+//   · 烟烟罗 Enenra 281 (betting-enenra281.ts)
+//   · 雪童子 Yuki 292 (betting-yuki292.ts)
+//   · 以津真天 Itsumade 286 (betting-itsumade286.ts)
+//   · 铃鹿御前 Suzuka Gozen 351 (betting-suzuka-gozen351.ts)
+//   · 阎魔 Enma 255 (betting-enma255.ts)
+//   · 鬼金羊 Guijinyang 577 (betting-guijinyang577.ts)
+//   · 茨木童子 Ibaraki Doji 265 (betting-ibaraki265.ts)
+//   · 夜叉 Yasha 276 (betting-yasha276.ts)
+//   · 少羽大天狗 Jr Ootengu 315 (betting-young-ootengu315.ts)
+//   · 申屠子夜 Shentu Ziye 567 (betting-shentu-ziye567.ts)
+//   · 奴良陆生 Nura Rikuo 294 (betting-nura-rikuo294.ts)
+//   · 龙珏 Loongjue 573 (betting-loongjue573.ts)
+//   · 山风 Yamakaze 296 (betting-yamakaze296.ts)
+//   · 一反木绵 Ittan-momen 320 (betting-ittanmomen320.ts)
+//   · 妖琴师 Maestro 256 (betting-youkinshi256.ts)
+//   · 心友犬神 Bosomboddy Inugami 574 (betting-inugami574.ts)
+//   · 卖药郎 Medicine Seller 305 (betting-kusuriuri305.ts)
+//   · 书翁 Bukkuman 291 (betting-shoou291.ts)
+//   · 鬼灯 Hozuki 308 (betting-hozuki308.ts)
+//   · 黑崎一护 Ichigo Kurosaki 337 (betting-ichigo337.ts)
+//   · 跳跳弟弟 Kyonshi Ototo 225 (betting-tiaotiao225.ts)
+//   · 彼岸花 Higanbana 288 (betting-higanbana288.ts)
+//   · 风狸 Furi 349 (betting-fuuri349.ts)
+//   · 杀生丸 Sesshomaru 314 (betting-sesshomaru314.ts)
+//   · 丑时之女 Ushi no Toki 228 (betting-ushinotoki228.ts)
+//   · 青蛙瓷器 Jikikaeru 250 (betting-ceramic-frog250.ts)
+//   · 九命猫 Kyuumei Neko 207 (betting-kyuumeineko207.ts)
+//   · 人面树 Jinmenju 317 (betting-jinmenju317.ts)
+//   · 犬夜叉 Inuyasha 313 (betting-inuyasha313.ts)
+//   · 桔梗 Kikyo 319 (betting-kikyo319.ts)
+//   · 凤凰火 Hououka 252 (betting-hououbi252.ts)
+//   · 夏目&猫老师 Natsume & Nyanko-sensei 576 (betting-natsume576.ts)
+//   · 荒川之主 Lord Arakawa 248 (betting-arakawa248.ts)
+//   · 荒骷髅 Odokuro 585 (betting-gashadokuro585.ts)
+//   · 兔丸 Usagi 289 (betting-usagimaru289.ts)
+//   · 盗人神 Nusubitogami 558 (betting-nusubitogami558.ts)
+//   · 兵俑 Samurai X 227 (betting-heiyou227.ts)
+//   · 巡音流歌 Megurine Luka 582 (betting-luka582.ts)
+//   · 卑弥呼 Himiko 583 (betting-himiko583.ts)
+//   · 夜溟彼岸花 Nightveil Higanbana 358 (betting-higanbana358.ts)
+//   · 小袖之手 Kosodenote 302 (betting-kosode302.ts)
+//   · 月读 Tsukuyomi 394 (betting-tsukuyomi394.ts)
+//   · 铁鼠 Tesso 232 (betting-tesso232.ts)
+//   · 神酿星熊童子 Ambrosial Hoshiguma Doji 578 (betting-hoshiguma578.ts)
+//   · 童男 Oguna 212 (betting-dounan212.ts)
+//   · 青坊主 Aobouzu 273 (betting-aobouzu273.ts)
+//   · 云间不见岳 Lavaforged Fukengaku 586 (betting-mizugaku586.ts)
+//   · 狸猫 Tanuki 208 (betting-tanuki208.ts)
+//   · 白狼 Hakuro 264 (betting-hakuro264.ts)
+//   · 蝎女 Sasori 350 (betting-sasori350.ts)
+//   · 古笼火 Koroka 274 (betting-koroka274.ts)
+//   · 於菊虫 Okikumushi 318 (betting-okikumushi318.ts)
+//   · 椒图 Shouzu 234 (betting-shouzu234.ts)
 import type { BettingKit } from "./betting-m7.ts";
 import { KIT as INARI } from "./betting-inari.ts";
 import { KIT as ENMA } from "./betting-enma.ts";
@@ -129,7 +192,70 @@ import { KIT as ZENITSU386 } from "./betting-zenitsu386.ts";
 import { KIT as KUJAKU_MYOO550 } from "./betting-kujaku-myoo550.ts";
 import { KIT as SUSABI283 } from "./betting-susabi283.ts";
 import { KIT as BAKEKUJIRA324 } from "./betting-bakekujira324.ts";
-import { KIT as KANIHIME335 } from "./betting-kanihime335.ts";
+import { KIT as KANIHIME335 } from "./betting-kanihime335.ts";
 import { KIT as KAININ329 } from "./betting-kainin329.ts";
+import { KIT as KAGURA_SADAHARU500 } from "./betting-kagura-sadaharu500.ts";
+import { KIT as WENREN_YIXUAN553 } from "./betting-wenren-yixuan553.ts";
+import { KIT as DRACONIC_SUZUKA568 } from "./betting-draconic-suzuka568.ts";
+import { KIT as YOUKO254 } from "./betting-youko254.ts";
+import { KIT as WAVERIDER_ARAKAWA334 } from "./betting-waverider-arakawa334.ts";
+import { KIT as OROCHI325 } from "./betting-orochi325.ts";
+import { KIT as KAMIMAI340 } from "./betting-kamimai340.ts";
+import { KIT as UMIBOZU247 } from "./betting-umibozu247.ts";
+import { KIT as RYOMEN258 } from "./betting-ryomen258.ts";
+import { KIT as TRUESELF_MIO559 } from "./betting-trueself-mio559.ts";
+import { KIT as ENENRA281 } from "./betting-enenra281.ts";
+import { KIT as YUKI292 } from "./betting-yuki292.ts";
+import { KIT as ITSUMADE286 } from "./betting-itsumade286.ts";
+import { KIT as SUZUKA_GOZEN351 } from "./betting-suzuka-gozen351.ts";
+import { KIT as ENMA255 } from "./betting-enma255.ts";
+import { KIT as GUIJINYANG577 } from "./betting-guijinyang577.ts";
+import { KIT as IBARAKI265 } from "./betting-ibaraki265.ts";
+import { KIT as YASHA276 } from "./betting-yasha276.ts";
+import { KIT as YOUNG_OOTENGU315 } from "./betting-young-ootengu315.ts";
+import { KIT as SHENTU_ZIYE567 } from "./betting-shentu-ziye567.ts";
+import { KIT as NURA_RIKUO294 } from "./betting-nura-rikuo294.ts";
+import { KIT as LOONGJUE573 } from "./betting-loongjue573.ts";
+import { KIT as YAMAKAZE296 } from "./betting-yamakaze296.ts";
+import { KIT as ITTANMOMEN320 } from "./betting-ittanmomen320.ts";
+import { KIT as YOUKINSHI256 } from "./betting-youkinshi256.ts";
+import { KIT as INUGAMI574 } from "./betting-inugami574.ts";
+import { KIT as KUSURIURI305 } from "./betting-kusuriuri305.ts";
+import { KIT as SHOOU291 } from "./betting-shoou291.ts";
+import { KIT as HOZUKI308 } from "./betting-hozuki308.ts";
+import { KIT as ICHIGO337 } from "./betting-ichigo337.ts";
+import { KIT as TIAOTIAO225 } from "./betting-tiaotiao225.ts";
+import { KIT as HIGANBANA288 } from "./betting-higanbana288.ts";
+import { KIT as FUURI349 } from "./betting-fuuri349.ts";
+import { KIT as SESSHOMARU314 } from "./betting-sesshomaru314.ts";
+import { KIT as USHINOTOKI228 } from "./betting-ushinotoki228.ts";
+import { KIT as CERAMIC_FROG250 } from "./betting-ceramic-frog250.ts";
+import { KIT as KYUUMEINEKO207 } from "./betting-kyuumeineko207.ts";
+import { KIT as JINMENJU317 } from "./betting-jinmenju317.ts";
+import { KIT as INUYASHA313 } from "./betting-inuyasha313.ts";
+import { KIT as KIKYO319 } from "./betting-kikyo319.ts";
+import { KIT as HOUOUBI252 } from "./betting-hououbi252.ts";
+import { KIT as NATSUME576 } from "./betting-natsume576.ts";
+import { KIT as ARAKAWA248 } from "./betting-arakawa248.ts";
+import { KIT as GASHADOKURO585 } from "./betting-gashadokuro585.ts";
+import { KIT as USAGIMARU289 } from "./betting-usagimaru289.ts";
+import { KIT as NUSUBITOGAMI558 } from "./betting-nusubitogami558.ts";
+import { KIT as HEIYOU227 } from "./betting-heiyou227.ts";
+import { KIT as LUKA582 } from "./betting-luka582.ts";
+import { KIT as HIMIKO583 } from "./betting-himiko583.ts";
+import { KIT as HIGANBANA358 } from "./betting-higanbana358.ts";
+import { KIT as KOSODE302 } from "./betting-kosode302.ts";
+import { KIT as TSUKUYOMI394 } from "./betting-tsukuyomi394.ts";
+import { KIT as TESSO232 } from "./betting-tesso232.ts";
+import { KIT as HOSHIGUMA578 } from "./betting-hoshiguma578.ts";
+import { KIT as DOUNAN212 } from "./betting-dounan212.ts";
+import { KIT as AOBOUZU273 } from "./betting-aobouzu273.ts";
+import { KIT as MIZUGAKU586 } from "./betting-mizugaku586.ts";
+import { KIT as TANUKI208 } from "./betting-tanuki208.ts";
+import { KIT as HAKURO264 } from "./betting-hakuro264.ts";
+import { KIT as SASORI350 } from "./betting-sasori350.ts";
+import { KIT as KOROKA274 } from "./betting-koroka274.ts";
+import { KIT as OKIKUMUSHI318 } from "./betting-okikumushi318.ts";
+import { KIT as SHOUZU234 } from "./betting-shouzu234.ts";
 
-export const POOL_KITS: readonly BettingKit[] = Object.freeze([ZENITSU386, GINTOKI397, ONIKIRI312, INARI, ENMA, KI, KOTODAMA, KAMIKUI, KOI, HIYORIBO297, HOSHIGUMA, DODOMEKI, KAMAITACHI, AZURESTORM, UBUME354, NEZUKO, ZENUNGAIKYO, YAMAWARO, KOMATSUMARU, TAISHAKUTEN, SHUTEN219, FUKENGAKU, VOID_MENREIKI, NINJA_YAMAUSAGI, SHIRO_MUJOU, KINNARA, KARASU_TENGU, LOVEBOUND_KIYOHIME, FROSTY_YUKI_ONNA, KIYOHIME, UBUME262, HANNYA271, UMINOCHOU, YOTO269, SUSANOO, HATSUNE_MIKU, FALLEN_GOD_OROCHI, RETURNER_EBISU, KYONSHI_IMOTO, NEKOGAWA, HAKUZOSU316, TAKIYASHAHIME, INOSUKE, MOUBA, SAKURA, FORTUNEGIVER_ZASHIKI, OSHIROIBABA, IZANAMI557, TAKI561, SHURA_KIDOUMARU396, JOROUGUMO270, WORDLY_AOANDON348, TANJIRO359, RUKIA336, MENREIKI311, HANGAN251, JUZU301, VALIANT_YAMAKAZE357, MAGATSUHI570, KUJAKU_MYOO550, SUSABI283, BAKEKUJIRA324, KANIHIME335, KAININ329]);
+export const POOL_KITS: readonly BettingKit[] = Object.freeze([ZENITSU386, GINTOKI397, ONIKIRI312, INARI, ENMA, KI, KOTODAMA, KAMIKUI, KOI, HIYORIBO297, HOSHIGUMA, DODOMEKI, KAMAITACHI, AZURESTORM, UBUME354, NEZUKO, ZENUNGAIKYO, YAMAWARO, KOMATSUMARU, TAISHAKUTEN, SHUTEN219, FUKENGAKU, VOID_MENREIKI, NINJA_YAMAUSAGI, SHIRO_MUJOU, KINNARA, KARASU_TENGU, LOVEBOUND_KIYOHIME, FROSTY_YUKI_ONNA, KIYOHIME, UBUME262, HANNYA271, UMINOCHOU, YOTO269, SUSANOO, HATSUNE_MIKU, FALLEN_GOD_OROCHI, RETURNER_EBISU, KYONSHI_IMOTO, NEKOGAWA, HAKUZOSU316, TAKIYASHAHIME, INOSUKE, MOUBA, SAKURA, FORTUNEGIVER_ZASHIKI, OSHIROIBABA, IZANAMI557, TAKI561, SHURA_KIDOUMARU396, JOROUGUMO270, WORDLY_AOANDON348, TANJIRO359, RUKIA336, MENREIKI311, HANGAN251, JUZU301, VALIANT_YAMAKAZE357, MAGATSUHI570, KUJAKU_MYOO550, SUSABI283, BAKEKUJIRA324, KANIHIME335, KAININ329, KAGURA_SADAHARU500, WENREN_YIXUAN553, DRACONIC_SUZUKA568, YOUKO254, WAVERIDER_ARAKAWA334, OROCHI325, KAMIMAI340, UMIBOZU247, RYOMEN258, TRUESELF_MIO559, ENENRA281, YUKI292, ITSUMADE286, SUZUKA_GOZEN351, ENMA255, GUIJINYANG577, IBARAKI265, YASHA276, YOUNG_OOTENGU315, SHENTU_ZIYE567, NURA_RIKUO294, LOONGJUE573, YAMAKAZE296, ITTANMOMEN320, YOUKINSHI256, INUGAMI574, SHOOU291, HOZUKI308, KUSURIURI305, ICHIGO337, TIAOTIAO225, HIGANBANA288, FUURI349, SESSHOMARU314, USHINOTOKI228, CERAMIC_FROG250, KYUUMEINEKO207, JINMENJU317, INUYASHA313, KIKYO319, HOUOUBI252, NATSUME576, ARAKAWA248, GASHADOKURO585, USAGIMARU289, NUSUBITOGAMI558, HEIYOU227, LUKA582, HIMIKO583, HIGANBANA358, KOSODE302, TSUKUYOMI394, TESSO232, HOSHIGUMA578, DOUNAN212, AOBOUZU273, MIZUGAKU586, TANUKI208, HAKURO264, SASORI350, KOROKA274, OKIKUMUSHI318, SHOUZU234]);

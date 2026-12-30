@@ -30,7 +30,7 @@ import { GameMath } from "../kernel/gamemath.ts";
 import type { BettingKit, Installed } from "./betting-m7.ts";
 import { targetableFoes,
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, kbBaseAtk,
-  setStackedStatus, stacksOn, noteValue, setNote, untargetableInBetting, STATUS_TICK_TAG,
+  setStackedStatus, stacksOn, noteValue, setNote, untargetableInBetting, STATUS_TICK_TAG, isVictim
 } from "./betting-shared.ts";
 import { installTurnTracker, inOwnTurn } from "./betting-scope.ts";
 
@@ -112,7 +112,7 @@ function damageHook(x: any): any {
   return {
     kind: "HOTARU_DRAIN",
     run: async (battle: any, k: Entity, hurt: Entity[], primary?: Entity) => {
-      const v = primary?.alive && primary.teamId !== k.teamId ? primary
+      const v = primary?.alive && isVictim(k, primary) ? primary
         : (targetableFoes(battle, k)[0] ?? null);
       if (!v) return;
       hurt.push(v);

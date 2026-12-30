@@ -3,7 +3,8 @@
 // Sources: data/kb/shikigami.json 293_01..293_03 (+ upgrade lines), buff 2933_1 凝视状态 (Gaze State), tips_2 基础概率;
 // data/kb/en-text.json (Global, same meaning); data/kb/ai.json row 293; data/kb/duiyi.json (心得: "the AI uses Evil Light
 // by itself, so it is a practical control"); KB extraTags dmgtype 间接伤害 (her damage type is indirect damage — the only
-// damage she has besides the basic attack is Evil Light). The Vietnamese translation has no page for her.
+// damage she has besides the basic attack is Evil Light). The Vietnamese translation has no page for her. vdlonmyoji
+// hero/293.json (user-trusted) skill 2934 邪光: who deals it, the 8% max-HP part, the 600% cap, the removal of Gaze State.
 // Before this module the compiled IR applied nothing useful: Gaze State had no definition (no behaviour), 诅咒之眼
 // gained 3 onibi (misparse of Evil Light's cost), Demon Eyes only existed as a compiled counter of the passive runtime
 // (off by default, and at 40%: L5 80% skipped) and both KB AI conditions were unresolved (only basic attacks).
@@ -14,13 +15,15 @@
 //   诅咒之眼 (293_03, 2 onibi: 3, L5 −1) · 100% base chance (effect hit / resist) Gaze State on every enemy for 1 turn
 //        (counted on the bearer's turns; 2 when it lands during the bearer's own turn, e.g. a Demon Eyes cast).
 //   凝视状态 (Gaze State, dispellable debuff) · all active skills of the bearer are replaced with 「邪光」 Evil Light:
-//        in its own turn the bearer, unless unable to act, casts Evil Light: pays 3 onibi and takes indirect damage of
-//        244% (L4) of Dodomeki's ATK. Not enough onibi ⇒ nothing (the action is lost).
+//        in its own turn the bearer, unless unable to act, casts Evil Light: pays 3 onibi and Dodomeki deals to it one
+//        indirect hit of 244% (L4) of her ATK + 8% of its max HP per enemy of hers in Gaze State (itself included), at
+//        most 600% of her ATK in all; then Gaze State is removed from ALL her enemies. Not enough onibi ⇒ nothing (the
+//        action is lost, no removal).
 //   AI (KB, hand-written: both conditions were unresolved) · some enemy not in Gaze State and 诅咒之眼 affordable ⇒
 //        诅咒之眼; otherwise 瞳炎. Basic-attack target rule (<20% HP first) compiled, kept.
 // Readings (unverified — listed in the coverage note):
-//   · Evil Light hits the bearer itself, as indirect damage of Dodomeki's ATK (the 222/233/244% lines are her
-//     upgrades and her damage type is listed as indirect). It still happens after she dies (her ATK at that moment).
+//   · The 600% cap covers the whole hit ("总共不超过自身攻击600%"), before crit and DEF. Gazed summons count.
+//   · Evil Light still happens after she dies (her ATK at that moment).
 //   · L5 "消耗鬼火减少1点" lowers 诅咒之眼's own cost (3 → 2); Evil Light stays at 3.
 //   · Only the bearer's own turns are replaced: counterattacks / triggered casts of a gazed unit run normally. Evil
 //     Light replaces the skill even under Taunt / Silence (its active skills are all Evil Light); a unit unable to act
@@ -38,7 +41,7 @@ import {
 import { inOwnTurn, installTurnTracker } from "./betting-scope.ts";
 
 export const DODOMEKI = Object.freeze({
-  eyeP: 80, eyeCap: 5, gazeTurns: 1, extendTurns: 1, gazeP: 100, evilRatio: 244, evilCost: 3,
+  eyeP: 80, eyeCap: 5, gazeTurns: 1, extendTurns: 1, gazeP: 100, evilRatio: 244, evilHpRatio: 0.08, evilCapAtk: 6, evilCost: 3,
 });
 export const GAZE_ID = "2933_1";
 export const EVIL_LIGHT = "邪光";
@@ -65,7 +68,14 @@ async function curseEyes(battle: any, d: Entity, skill: string): Promise<void> {
   }
 }
 
-/** Evil Light: 3 onibi, indirect damage of 244% of Dodomeki's ATK to the bearer; short of onibi ⇒ nothing. */
+/** Living units of the bearer's side (summons included) in Gaze State. */
+const gazedUnits = (battle: any, v: Entity): Entity[] => (battle.teams[v.teamId].aliveAll() as Entity[]).filter(e => !!gazeOf(e));
+
+/** Base of one Evil Light hit: 244% ATK + 8% of the target's max HP per gazed enemy, at most 600% ATK in all. */
+export const evilLightBase = (atk: number, maxHp: number, gazed: number): number =>
+  Math.min(atk * DODOMEKI.evilRatio / 100 + maxHp * DODOMEKI.evilHpRatio * gazed, atk * DODOMEKI.evilCapAtk);
+
+/** Evil Light: 3 onibi, one indirect hit of Dodomeki on the bearer, then Gaze State leaves the whole side; short ⇒ nothing. */
 export async function evilLight(battle: any, v: Entity, d: Entity | null): Promise<void> {
   const pool = battle.teams[v.teamId].orbs;
   const sk = evilLightSkill(battle, v);
@@ -77,8 +87,14 @@ export async function evilLight(battle: any, v: Entity, d: Entity | null): Promi
   battle.trace.push({ t: "SKILL_CAST", actor: v.id, skill: EVIL_LIGHT, cost: DODOMEKI.evilCost, target: v.id, hits: 1 });
   await payOrFallback(battle, v, sk, DODOMEKI.evilCost, v, false);
   const src = d ?? v;
+  const base = evilLightBase(src.prop("atk"), v.maxHp, gazedUnits(battle, v).length);
   await battle.withinResolution({ id: "HIT:" + EVIL_LIGHT + "#1", type: "HIT" }, () =>
-    battle.damage(src, v, src.prop("atk") * DODOMEKI.evilRatio / 100, DamageType.INDIRECT, 1, null));
+    battle.damage(src, v, base, DamageType.INDIRECT, 1, null));
+  for (const e of gazedUnits(battle, v)) {
+    if (!e.expireStatus(gazeOf(e))) continue;
+    battle.trace.push({ t: "STATUS_REMOVE", id: e.id, status: GAZE_ID, name: "凝视状态", by: "EVIL_LIGHT", src: src.id, skill: EVIL_LIGHT });
+    battle.queueEvent(EV.STATUS_REMOVE, { battle, entity: e, status: GAZE_ID, name: "凝视状态", by: "EVIL_LIGHT", src: src.id, skill: EVIL_LIGHT }, e.id, e.teamId);
+  }
 }
 
 /** The replacement skill a gazed unit runs in its own turn (not in its skill list: nothing else can pick it). */
@@ -182,7 +198,7 @@ function install(battle: any, entities: Entity[]): Installed {
     registerOwnerHandler(battle, "betting:293:eyes-cast:" + d.id, d.id, EYES_EV, (ctx: any) => {
       if (ctx?.owner?.id === d.id) return eyesCast(battle, d);
     }, "ALL", { passive: true });
-    out.push({ entityId: d.id, mechanic: "凝视状态 (诅咒之眼 100% base, 1 bearer turn; own-turn actions replaced by 邪光: 3 onibi + 244% of her ATK indirect to self, short ⇒ action lost) · 瞳炎 extends 凝视 by 1 · 鬼眸 80% per enemy crit (5 ⇒ free 诅咒之眼, eyes closed) · KB AI hand-written" });
+    out.push({ entityId: d.id, mechanic: "凝视状态 (诅咒之眼 100% base, 1 bearer turn; own-turn actions replaced by 邪光: 3 onibi, she deals 244% ATK + 8% max HP per gazed enemy (cap 600% ATK) indirect, then all Gaze State removed; short ⇒ action lost) · 瞳炎 extends 凝视 by 1 · 鬼眸 80% per enemy crit (5 ⇒ free 诅咒之眼, eyes closed) · KB AI hand-written" });
   }
   return out;
 }

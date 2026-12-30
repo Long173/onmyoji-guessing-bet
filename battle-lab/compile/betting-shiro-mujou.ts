@@ -33,8 +33,9 @@ import { removeSummon } from "../kernel/summon.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, ensureGlobalHandler, applyContested,
-  stacksOn, shiftBar, entityById, untargetableInBetting, PERSIST, STATUS_TICK_TAG,
+  stacksOn, shiftBar, entityById, untargetableInBetting, PERSIST, STATUS_TICK_TAG, isVictim
 } from "./betting-shared.ts";
+import { registerPierce, setCountedDef } from "./betting-pierce.ts";
 import { inOwnTurn } from "./betting-scope.ts";
 
 export const SHIRO = Object.freeze({
@@ -45,7 +46,6 @@ export const SHIRO = Object.freeze({
 });
 export const HEALDOWN_ID = "bet:210_healdown", POISON_ID = "bet:210_poison", LIFE_TAKER_ID = "bet:2104_1", IMP_BLOCK_ID = "bet:210_imp_block";
 export const IMP_NOTE = "shiro210:imp-for=";
-const DEF_CONSTANT = 300;
 
 const healDownDef = () => markDef({ id: HEALDOWN_ID, name: "减疗", category: StatusCategory.DEBUFF_STATE, durationPolicy: "TARGET_TURN",
   dispellable: true, removable: true, desc: "活死人：受到的治疗效果降低40%，持续2回合。" } as any, StatusBook);
@@ -79,7 +79,7 @@ function livingDead(x: any): Hook {
     kind: "SHIRO210_LIVING_DEAD",
     run: async (battle, k, hurt, primary) => {
       const ratio = Number(x.damage?.[0]?.ratioMax ?? x.damage?.[0]?.ratio ?? SHIRO.basicRatio) / 100;
-      const v = primary?.alive && primary.teamId !== k.teamId ? primary : livingEnemies(battle, k)[0];
+      const v = primary?.alive && isVictim(k, primary) ? primary : livingEnemies(battle, k)[0];
       if (!v) return;
       if (!hurt.includes(v)) hurt.push(v);
       await battle.withinResolution({ id: "HIT:" + name + "#1", type: "HIT" },
@@ -136,9 +136,7 @@ function onPoisonedIndirect(ctx: any): void {
   const n = poisonsOn(dst);
   const old = Number(res.defenseMultiplier);
   if (!(n > 0) || !(old > 0)) return;
-  const next = DEF_CONSTANT / (DEF_CONSTANT + Math.max(0, dst.prop("def") - SHIRO.poisonDefPerLevel * SHIRO.poisonLevel * n));
-  res.final *= next / old;
-  res.defenseMultiplier = next;
+  setCountedDef(ctx, dst.prop("def") - SHIRO.poisonDefPerLevel * SHIRO.poisonLevel * n);
 }
 
 // ───────────────────────── Soul Hunt imps ─────────────────────────
@@ -212,7 +210,7 @@ function install(battle: any, entities: Entity[]): Installed {
   if (!bettingActive()) return out;
   const units = entities.filter(isShiroMujou);
   if (!units.length) return out;
-  ensureGlobalHandler(battle, "betting:210:poison-def", EV.BEFORE_DAMAGE, (ctx: any) => onPoisonedIndirect(ctx));
+  registerPierce(battle, "betting:210:poison-def", (ctx: any) => onPoisonedIndirect(ctx));
   // Life Taker: end of each of the bearer's own turns (outlives Shiro Mujou: the status keeps its source).
   ensureGlobalHandler(battle, "betting:210:life-taker", EV.TURN_END, async (ctx: any) => {
     const v: Entity | undefined = ctx?.actor;

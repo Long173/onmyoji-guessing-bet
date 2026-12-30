@@ -34,9 +34,10 @@ import { healTarget } from "../kernel/damage.ts";
 import type { BettingKit, Hook, Installed } from "./betting-m7.ts";
 import {
   bettingActive, isSummonUnit, skillById, markDef, registerOwnerHandler, noteValue, setNote, setStackedStatus,
-  stacksOn, controlsOn, shiftBar, untargetableInBetting, STATUS_TICK_TAG,
+  stacksOn, controlsOn, shiftBar, untargetableInBetting, STATUS_TICK_TAG, isVictim
 } from "./betting-shared.ts";
 import { currentHit } from "./betting-scope.ts";
+import { randomHitTarget } from "./betting-random-hit.ts";
 
 export const SHUTEN219 = Object.freeze({
   basicRatio: 125, madCap: 4, madCut: 0.15, actionEndP: 0.5, attackedP: 0.25, upperHand: 2, turnStartGain: 1,
@@ -141,13 +142,13 @@ function damageHook(x: any): Hook | null {
       const hits = 1 + (mine && !counter ? madness(k) : 0);
       const ls = mine && inAdvent(k) ? { ratio: SHUTEN219.lifesteal } : null;
       if (hits > 1 || counter) battle.trace.push({ t: "PASSIVE_PROC", actor: k.id, skill: name, effect: hits + " hits", madness: madness(k), counter });
-      let v: Entity | null = primary?.alive && primary.teamId !== k.teamId ? primary : null;
+      let v: Entity | null = primary?.alive && isVictim(k, primary) ? primary : null;
       for (let h = 0; h < hits && k.alive; h++) {
         if (!v?.alive) {
           const pool = (battle.enemiesOf(k.teamId) as Entity[]).filter(e => e.alive && !untargetableInBetting(e));
           if (!pool.length) break;
           if (h === 0) v = pool[0];
-          else { battle.rng.expect("hit_target:" + name + "#" + (h + 1)); v = battle.rng.pick(pool) as Entity; }
+          else { battle.rng.expect("hit_target:" + name + "#" + (h + 1)); v = randomHitTarget(battle, k, battle.rng.pick(pool) as Entity); }
         }
         const t = v!;
         if (!hurt.includes(t)) hurt.push(t);

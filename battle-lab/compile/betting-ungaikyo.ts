@@ -37,7 +37,7 @@ import { GameMath } from "../kernel/gamemath.ts";
 import {
   bettingActive, isSummonUnit, skillById, entityById, markDef, isDebuffOrControl, noteValue, setNote,
   grantTimedShield, payOrFallback, shiftBar, levelNumber, ensureGlobalHandler, ensureShieldTicker, registerOwnerHandler,
-  PERSIST, passiveSuppressed,
+  PERSIST, passiveSuppressed, isVictim
 } from "./betting-shared.ts";
 import { bettingCostOf } from "./betting-senhime.ts";
 
@@ -136,7 +136,7 @@ function yangBasic(orig: any): any {
     ir: { id: "344_04y", yangOf: "344_04", charId: 344, name, cost: 0, damage: [{ ratio: UNGAIKYO.yangBasicDef * 100, type: DamageType.NORMAL, base: "def" }] },
     execute: async (battle: any, self: Entity, target: Entity) => {
       self.usedSkills.add(name);
-      const v = target?.alive && target.teamId !== self.teamId ? target : (battle.enemiesOf(self.teamId)[0] ?? target);
+      const v = target?.alive && isVictim(self, target) ? target : (battle.enemiesOf(self.teamId)[0] ?? target);
       battle.trace.push({ t: "SKILL_CAST", actor: self.id, skill: name, cost: 0, target: v?.id ?? null, hits: 1 });
       if (v?.alive) {
         await battle.withinResolution({ id: "HIT:" + name + "#1", type: "HIT" }, async () => {
@@ -194,7 +194,7 @@ export function ungaikyoDamageHook(x: any): { kind: string; run: (battle: any, s
       const [sweep, lotus] = x.damageSegments;
       const extra = extraLotusHits(self, x);
       const foes = (): Entity[] => battle.enemiesOf(self.teamId).filter((v: Entity) => v.alive);
-      const first = primary?.alive && primary.teamId !== self.teamId ? primary : foes()[0];
+      const first = primary?.alive && isVictim(self, primary) ? primary : foes()[0];
       for (const v of [first, ...foes()]) if (v && !hurt.includes(v)) hurt.push(v);
       await battle.withinResolution({ id: "HIT:" + x.name + "#1", type: "HIT" }, async () => {
         for (const v of hurt) if (v.alive) await battle.damage(self, v, self.prop("atk") * (Number(sweep.ratio) / 100), DamageType.NORMAL, 1, x.lifesteal ?? null);
