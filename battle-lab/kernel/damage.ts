@@ -79,9 +79,11 @@ export async function dealDamage(battle: Battle, input: DamageInput): Promise<Da
    * 受击侧两个字段这次不动：它们到底该是「易伤」还是「减伤」，
    * 仓库里有三种互相矛盾的说法（见报告 §35），那是一个需要单独决策的语义问题。
    */
-  const dealtBonus = ignoresModifiers ? 1 : source.prop("dmgDealtB") + 1;
-  const dealtBuff = ignoresModifiers ? 1 : target.prop("dmgTakenB") + 1;
-  const takenDebuff = ignoresModifiers ? 1 : target.prop("dmgTakenD") + 1;
+  // Each factor stops at 0: reductions that add up to more than 100% must not turn damage into healing.
+  const factor = (sum: number): number => (ignoresModifiers ? 1 : Math.max(0, sum + 1));
+  const dealtBonus = factor(source.prop("dmgDealtB"));
+  const dealtBuff = factor(target.prop("dmgTakenB"));
+  const takenDebuff = factor(target.prop("dmgTakenD"));
   const mods = dealtBonus * dealtBuff * takenDebuff;
   /**
    * ★★★ 第 109 轮：**残局乘区**（a1-4 §34 的 stalemate.damageMultiplier）。
@@ -332,7 +334,7 @@ export async function healTarget(battle: Battle, source: Entity, target: Entity,
      *   与"固定伤害不吃增伤"是同一种边界处理方式（不替规格做未经证实的决定）。
      */
     const envHeal = envHealMultiplier((battle as any).environment);
-    amt = base * crit * (1 - down) * envHeal;
+    amt = base * crit * Math.max(0, 1 - down) * envHeal;   // above 100% heal-down: no heal, never a loss
   }
   opts.onRequested?.(amt, crit);
   const m = target.mutateHp(recover ? HpMutation.RECOVER : HpMutation.HEAL, amt, recover ? "recover" : "heal");

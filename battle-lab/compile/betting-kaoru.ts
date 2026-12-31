@@ -63,10 +63,11 @@ const damageImmune = (e: Entity): boolean => e.statuses.some(s => (s.def.immuneT
 
 // ───────────────────────── 鸮之守 ─────────────────────────
 
-function grantOwl(battle: any, k: Entity, dst: Entity, turns: number, reason: string): void {
+async function grantOwl(battle: any, k: Entity, dst: Entity, turns: number, reason: string): Promise<void> {
   if (!dst?.alive) return;
   const old = dst.statuses.find(s => s.def.id === OWL_ID);
-  if (old) { dst.expireStatus(old); settleOwl(battle, dst, "REAPPLIED"); }
+  if (old) { dst.expireStatus(old); await settleAndResolve(battle, dst, "REAPPLIED"); }
+  if (!dst.alive) return;
   const def = owlDef();
   const a = dst.addStatus(def, k.id, 1, turns, [], 1);
   battle.trace.push({ t: "STATUS_APPLY", src: k.id, dst: dst.id, status: OWL_ID, name: def.name, category: def.category, duration: turns, ref: OWL_ID, known: true, tag: a.tag, reason, skill: "温柔的守护" });
@@ -140,7 +141,7 @@ function pickWard(battle: any, k: Entity): Entity {
 async function gentleGuardian(battle: any, k: Entity, x: any): Promise<void> {
   const ward = pickWard(battle, k);
   setNote(k, N_TARGET, null);
-  grantOwl(battle, k, ward, KAORU.owlTurns, "CAST");
+  await grantOwl(battle, k, ward, KAORU.owlTurns, "CAST");
   for (const m of battle.teams[k.teamId].aliveMembers() as Entity[]) {
     const pool = m.statuses.filter(s => isDebuffOrControl(s.def) && s.def.dispellable);
     const st = pool.find(s => isControlDef(s.def)) ?? pool[0];
@@ -209,12 +210,12 @@ export const KIT: BettingKit = {
     if (!k) return out;
     const reg = (code: string, fn: (ctx: any) => Promise<void> | void, range: "SELF" | "ALL" = "ALL", passive = true) =>
       registerOwnerHandler(battle, "betting:298:" + code + ":" + k.id, k.id, code, fn, range, { passive });
-    reg(EV.BATTLE_START, () => {
+    reg(EV.BATTLE_START, async () => {
       const pool = teamMates(battle, k);
       if (!pool.length || pool.some(m => m.hasStatus(OWL_ID))) return;
       const low = pool.reduce((a, b) => (b.hp < a.hp ? b : a), pool[0]);
       battle.trace.push({ t: "SUBCAST", actor: k.id, ref: "298_03", skill: "温柔的守护", target: low.id, clause: "[tips_7]先机：使生命最少的友方获得鸮之守，维持1回合" });
-      grantOwl(battle, k, low, 1, "SENKI");
+      await grantOwl(battle, k, low, 1, "SENKI");
     }, "SELF", false);
     reg(EV.TURN_START, () => { if (k.alive) evaluateState(battle, k); });
     reg(EV.TURN_END, (ctx: any) => {

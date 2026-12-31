@@ -20,10 +20,11 @@
 //   highest HP (KB target rule, compiled). 繁花坠露 targets the lowest HP ratio first (KB "4技能" rule).
 // Not modelled: the painting occupying the enemy summon slot; the 1200%-of-max-HP cap on one painting hit.
 import type { Entity } from "../kernel/entity.ts";
-import { EV, StatusCategory } from "../kernel/types.ts";
+import { DamageType, EV, StatusCategory } from "../kernel/types.ts";
 import { StatusBook } from "../kernel/status.ts";
 import { bettingActive, isSummonUnit, skillById, entityById, ensureGlobalHandler, markDef, noteValue, setNote, shiftBar, PERSIST } from "./betting-shared.ts";
 import { inOwnTurn, isAoeHit, isSupportDamage, dealUndefended } from "./betting-scope.ts";
+import { isShareDamage } from "./betting-amezaiku.ts";
 
 export const HANA = Object.freeze({
   paintingTurns: 4, transfer: 0.2, aoeBoost: 0.2, healPct: 0.12, heals: 4, critTransfer: 0.2,
@@ -50,6 +51,9 @@ const MARK_DEF = () => markDef({
 }, StatusBook);
 
 const isHana = (e: Entity | null | undefined): boolean => !!e && !!skillById(e, "367_03");
+
+/** 逐墨 answers non-transfer damage only: no painting hit, no transfer damage, no part taken over by a sharer (endless loop otherwise). */
+const isTransferDamage = (ctx: any): boolean => isSupportDamage(ctx) || isShareDamage(ctx) || ctx?.result?.type === DamageType.CONDUCTION;
 
 export function paintingOf(hana: Entity): { left: number; marked: number; opened: number } | null {
   const v = noteValue(hana, PAINT_NOTE);
@@ -183,7 +187,7 @@ export function installHana(battle: any, entities: Entity[]): Array<{ entityId: 
       const marked = entityById(battle, p.marked);
       if (!h.alive || h.hpZero) { endPainting(battle, h, "OWNER_DEAD"); continue; }
       if (!marked?.alive || marked.hpZero) { endPainting(battle, h, "MARK_KO"); continue; }
-      if (t.teamId === h.teamId || t.id === marked.id || isSupportDamage(ctx)) continue;
+      if (t.teamId === h.teamId || t.id === marked.id || isTransferDamage(ctx)) continue;
       const dmg = Number(ctx?.result?.final ?? 0);
       if (dmg > 0) await dealUndefended(battle, h, marked, dmg * HANA.transfer, "逐墨");
       if (marked.hpZero) endPainting(battle, h, "MARK_KO");

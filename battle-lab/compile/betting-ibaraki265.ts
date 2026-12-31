@@ -159,9 +159,10 @@ function registerFlow(battle: any): void {
   reg("betting:265:execution:last", EV.BEFORE_DAMAGE, LAST, openExecution);
   reg("betting:265:after-hit", EV.AFTER_DAMAGE, FIRST, afterHit);
   // "必定击败": the preventions that check `prevented` stand aside, whatever the others did is undone.
-  reg("betting:265:defeat:first", EV.DEATH_PREVENTION, FIRST, hook => { if (executing.get(hook?.target)?.by === hook?.killerId) hook.prevented = true; });
+  // Ally guards also queue this event as a notice without a target: nothing to decide there.
+  reg("betting:265:defeat:first", EV.DEATH_PREVENTION, FIRST, hook => { if (hook?.target && executing.get(hook.target)?.by === hook?.killerId) hook.prevented = true; });
   reg("betting:265:defeat:last", EV.DEATH_PREVENTION, LAST, hook => {
-    if (executing.get(hook?.target)?.by !== hook?.killerId) return;
+    if (!hook?.target || executing.get(hook.target)?.by !== hook.killerId) return;
     hook.prevented = false;
     hook.target.hp = 0;
     hook.target.hpZero = true;

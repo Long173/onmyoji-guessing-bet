@@ -208,10 +208,9 @@ export function makeBettingSouls(h: BettingSoulHelpers): Record<string, (c: any)
       const src = ctx?.source;
       if (ctx?.target?.id !== owner.id || !src || src.teamId === owner.teamId || !h.isUp(src) || !h.isUp(owner)) return;
       if (untargetableInBetting(src)) return;
-      c.fired("骰子鬼:counter");
       h.proc(c, src.id, "counter-attack +50% damage (resisted)");
       owner.addModifier({ prop: "dmgDealtB", value: BETTING_SOUL_NUMBERS.diceCounterBonus, mode: "FIXED", source: DICE_BONUS_SRC });
-      try { await battle.counterAttack(owner, src.id); } finally { owner.removeModifiersBySource(DICE_BONUS_SRC); }
+      try { if (await battle.counterAttack(owner, src.id)) c.fired("骰子鬼:counter"); } finally { owner.removeModifiersBySource(DICE_BONUS_SRC); }
     });
     h.register(c, EV.STATUS_ADD, "SELF", ctx => {
       const e = ctx?.entity;

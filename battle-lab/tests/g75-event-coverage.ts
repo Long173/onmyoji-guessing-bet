@@ -64,7 +64,7 @@ const DECLARED: Record<string, string[]> = {
     "STATUS_EXPIRE",
     "STATUS_MISS",
     "TIMELINE_MISS",
-    "DEATH_PREVENTION",
+    "DEATH_PREVENTION", "SOUL_PROC",
     "LETHAL",
     "DEATH",
     "KILLED",
@@ -98,7 +98,7 @@ sec("[1] 四态账：声明与实测逐条对齐（两个方向）");
   const all = Object.values(DECLARED).flat();
   ok("★★★ 四态之和 == EV 表条数（不漏不重）", eq(all, Object.keys(EV)) && new Set(all).size === all.length,
     all.length + " vs EV " + Object.keys(EV).length + "｜重复 " + (all.length - new Set(all).size));
-  ok("★★★ 扫描面非空（否则「0 个未派发」只说明没扫到文件）", S.files > 50 && S.total === 45, S.files + " 个文件 / " + S.total + " 个码");
+  ok("★★★ 扫描面非空（否则「0 个未派发」只说明没扫到文件）", S.files > 50 && S.total === 46, S.files + " 个文件 / " + S.total + " 个码");
 }
 
 sec("[2] 每条结论都带证据行（人能按 file:line 复核）");

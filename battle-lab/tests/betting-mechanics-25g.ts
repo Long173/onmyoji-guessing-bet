@@ -1,9 +1,10 @@
-// tests/betting-mechanics-25g.ts — pool kit 苍风一目连 327 Azurestorm Ichimokuren (betting-azurestorm.ts), MAX (betting) mode:
-//   Wind Shield rules (not dispellable, 600% initial-ATK cap, 3 bearer turns, +15 SPD per shield, lost ⇒ +12% bar,
-//   one per unit), Wind Sigil: Annihilate (100% + 60% shield self / ally), Wind Sigil: Guard (2 onibi, 217% on target
-//   + lowest ally; passive action-end shield <40% with cooldown 2, damage reduction 5%/shielded ally, L4 50% self
-//   shield, L5 crit overflow), Windstill: Azure Dragon's Fall (3 onibi, L4 heal, 174% AoE + one hit per Wind Shield
-//   −20%/repeat, L5 reset), hand-written KB AI, full battle; BASE: nothing.
+// tests/betting-mechanics-25g.ts — pool kit 苍风一目连 327 Azurestorm Ichimokuren (betting-azurestorm.ts), MAX (betting) mode,
+// November 2026 rework: Wind Shields are HP-based and stack (amounts add up, <= 60% of his initial max HP per bearer, 3 bearer turns
+//   restarted by every grant, not dispellable, +10 SPD each, nothing on loss); Wind Sigil: Annihilate (100% + 12% shield on the lowest
+//   ally without one); Wind Sigil: Guard (2 onibi, 25% on the target + 9% on every other ally; released for free at a turn end on an
+//   ally below 40%, cooldown 2 of his turns; L4 50% of the shields other allies gain); Windstill: Azure Dragon's Fall (3 onibi, 20% max
+//   HP AoE + one 20% hit per Wind Shield, <= 750% initial ATK, -20% per repeat; L3 +9% shields, L4 heal 35%, L5 cooldown -1);
+//   the old damage reductions, crit overflow, bar on loss and 72% reset are gone; hand-written AI; full battle; BASE: nothing.
 // Run: node battle-lab/tests/betting-mechanics-25g.ts
 const R = new URL("../", import.meta.url).href;
 const { setSkillLevelMode } = await import(R + "compile/max-level.ts");
@@ -15,7 +16,7 @@ const { POOL_KITS } = await import(R + "compile/betting-pool.ts");
 const { M7_PATCHES } = await import(R + "compile/betting-m7.ts");
 const { bettingKitSkillOf, bettingAiRuleOf } = await import(R + "compile/betting-coverage.ts");
 const { bettingCostOf } = await import(R + "compile/betting-mechanics.ts");
-const { markDef } = await import(R + "compile/betting-shared.ts");
+const { markDef, grantTimedShield } = await import(R + "compile/betting-shared.ts");
 const E = await import(R + "compile/betting-azurestorm.ts");
 
 let pass = 0, fail = 0;
@@ -57,175 +58,223 @@ const actionEnd = async (b: any, e: any) => {
 const setRatio = (e: any, r: number) => { e.hp = e.maxHp * r; };
 const costOf = (b: any, self: any) => (s: any) => bettingCostOf(b, self, s);
 const sealDef = () => markDef({ id: "t25g:seal", name: "测试压制", category: StatusCategory.DEBUFF_STATE, suppressPassive: true, desc: "test seal" } as any, StatusBook);
+/** Real max HP of a unit with `hp` on the Lineup screen (betting HP scale). */
+const SCALE = 2.42, HP = 20000, MAX_HP = HP * SCALE;
+const windTotal = (b: any, e: any): number => wind(b, e)?.shield.value ?? 0;
+const liveWinds = (e: any): any[] => e.shields.filter((s: any) => !s.broken && String(s.id).startsWith("sh_327w"));
 const weak = (id: number, hp: number, extra: any = {}) => unit(id, hp, { atk: 1, spd: 50, ...extra });
 
 sec("[0] Wiring");
 {
   ok("kit listed in POOL_KITS", POOL_KITS.includes(E.KIT));
   ok("coverage declares all three skills", ["327_01", "327_02", "327_03"].every(id => bettingKitSkillOf(id)?.module === "betting-azurestorm.ts"));
+  ok("coverage notes tell the reworked numbers", /12%/.test(bettingKitSkillOf("327_01")!.note) && /25%/.test(bettingKitSkillOf("327_02")!.note) && /750%/.test(bettingKitSkillOf("327_03")!.note));
   ok("hand-written AI rule declared", bettingAiRuleOf(327) === "betting-azurestorm.ts", String(bettingAiRuleOf(327)));
   const p: any = M7_PATCHES;
   ok("patches: compiled shields of 327_01 / 327_02 removed", p["327_01"]?.patch?.shield?.length === 0 && p["327_02"]?.patch?.shield?.length === 0);
-  const { a, installed } = await match([unit(327, 20000)], [weak(220, 30000)]);
+  const { a, installed } = await match([unit(327, HP)], [weak(200, 30000)]);
   ok("installed once for Azurestorm", installed.length === 1 && installed[0].entityId === a.id);
-  ok("IR: 327_01 100% no shield, 327_02 cost 2 no shield, 327_03 cost 3 174%",
+  const d = sk(a, "327_03").ir.damage[0];
+  ok("IR: 327_01 100% no shield, 327_02 cost 2 no shield, 327_03 cost 3, 20% max HP",
     sk(a, "327_01").ir.damage[0].ratioMax === 100 && sk(a, "327_01").ir.shield.length === 0 && sk(a, "327_02").cost === 2
-    && sk(a, "327_02").ir.shield.length === 0 && sk(a, "327_03").cost === 3 && sk(a, "327_03").ir.damage[0].ratioMax === 174);
+    && sk(a, "327_02").ir.shield.length === 0 && sk(a, "327_03").cost === 3 && d.base === "maxHp" && d.ratioMax === 20);
+  ok("max HP is the Lineup HP x 2.42", near(a.maxHp, MAX_HP, 0.001), String(a.maxHp));
 }
 
-sec("[1] Wind Sigil: Annihilate: 60% Wind Shield on himself, then on the lowest-HP ally without one");
+sec("[1] Wind Sigil: Annihilate: 12% max HP Wind Shield on the lowest-HP ally without one (himself included, not first)");
 {
-  const { b, a, allies, foes } = await match([unit(327, 20000, { spd: 300 }), unit(220, 20000), unit(306, 20000)], [weak(220, 300000)]);
+  const { b, a, allies, foes } = await match([unit(327, HP, { spd: 300 }), unit(200, HP), unit(203, HP)], [weak(205, 300000)]);
   const [x, y] = allies.filter((m: any) => m !== a);
   setRatio(x, 0.6); setRatio(y, 0.8);
   b.teams[0].orbs.orb = 0;
-  const spd0 = a.prop("spd");
-  const hp0 = foes[0].hp;
-  const m = b.trace.length;
+  const spd0 = a.prop("spd"), hp0 = foes[0].hp, m = b.trace.length;
   await b.runTurn(a, "NORMAL");
   const tr = since(b, m);
   ok("AI: short of onibi ⇒ Annihilate", tr.some((t: any) => t.t === "AI_DECISION" && t.actor === a.id && t.chosen === sk(a, "327_01").name));
-  ok("enemy damaged", foes[0].hp < hp0);
-  const w = wind(b, a);
-  ok("self Wind Shield 60% ATK", !!w && near(w.shield.value, 0.6 * a.prop("atk") / 1, 0.02), String(w?.shield.value));
-  ok("not dispellable, mark shown", w?.shield.dispellable === false && a.statuses.some((s: any) => s.def.id === E.WIND_ID));
-  ok("+15 SPD per Wind Shield", a.prop("spd") === spd0 + 15, a.prop("spd") + " vs " + spd0);
+  ok("enemy damaged at 100% ATK", foes[0].hp < hp0 && tr.some((t: any) => t.t === "DAMAGE" && t.src === a.id && near(t.breakdown.atkPortion, a.prop("atk"))));
+  ok("x (60%) gets 12% of his max HP, y nothing", near(windTotal(b, x), 0.12 * MAX_HP) && !wind(b, y), String(windTotal(b, x)));
+  ok("L4: he gains 50% of it", near(windTotal(b, a), 0.06 * MAX_HP), String(windTotal(b, a)));
+  ok("not dispellable, mark shown", wind(b, x)?.shield.dispellable === false && x.statuses.some((s: any) => s.def.id === E.WIND_ID));
+  ok("+10 SPD per Wind Shield (2)", a.prop("spd") === spd0 + 20, a.prop("spd") + " vs " + spd0);
   b.teams[0].orbs.orb = 0;
   await b.runTurn(a, "NORMAL");
-  ok("second cast: the lowest-HP ally without one (x 60%) gets it", !!wind(b, x) && !wind(b, y) && wind(b, x)!.src.id === a.id);
-  ok("SPD +30 with two shields", a.prop("spd") === spd0 + 30);
+  ok("second cast: y, the only ally without one", near(windTotal(b, y), 0.12 * MAX_HP) && near(windTotal(b, x), 0.12 * MAX_HP));
+  ok("SPD +30 with three shields", a.prop("spd") === spd0 + 30);
+  const own = wind(b, a)!.shield.value;
+  b.teams[0].orbs.orb = 0;
+  await b.runTurn(a, "NORMAL");
+  ok("everyone shielded: nobody gains", near(windTotal(b, y), 0.12 * MAX_HP) && (!wind(b, a) || windTotal(b, a) <= own));
+
+  const s = await match([unit(327, HP, { spd: 300 }), unit(200, HP)], [weak(205, 300000)]);
+  const sx = s.allies.find((e: any) => e !== s.a);
+  setRatio(s.a, 0.5);
+  s.b.teams[0].orbs.orb = 0;
+  await s.b.runTurn(s.a, "NORMAL");
+  ok("he is the lowest himself ⇒ himself", near(windTotal(s.b, s.a), 0.12 * MAX_HP) && !wind(s.b, sx));
 }
 
-sec("[2] Wind Sigil: Guard (AI cast): 217% on the target (no shield, lowest HP) + the other lowest ally; L4 self shield");
+sec("[2] Wind Sigil: Guard (AI cast): 25% on the target, 9% on every other ally, L4 self shield");
 {
-  const { b, a, allies } = await match([unit(327, 20000, { spd: 300 }), unit(220, 20000), unit(306, 20000), unit(328, 20000)], [weak(220, 300000)]);
+  const { b, a, allies } = await match([unit(327, HP, { spd: 300 }), unit(200, HP), unit(203, HP), unit(205, HP)], [weak(215, 300000)]);
   const [x, y, z] = allies.filter((m: any) => m !== a);
   setRatio(x, 0.9); setRatio(y, 0.5); setRatio(z, 0.7);
+  const tgt = E.KIT.target!(a, sk(a, "327_02").ir, allies);
+  ok("KB target rule: the lowest ally without a Wind Shield (y)", tgt?.target === y, String(tgt?.rule));
   b.teams[0].orbs.orb = 8;
   const m = b.trace.length;
   await b.runTurn(a, "NORMAL");
   const tr = since(b, m);
   ok("AI chose Guard (hand-written rule)", tr.some((t: any) => t.t === "AI_DECISION" && t.actor === a.id && t.reason === "BETTING_RULE" && t.chosen === sk(a, "327_02").name));
   ok("2 onibi paid", b.teams[0].orbs.current === 6, String(b.teams[0].orbs.current));
-  const atk = a.prop("atk");
-  ok("target y (lowest, no shield) 217%", !!wind(b, y) && near(wind(b, y)!.initial, 2.17 * atk));
-  ok("other lowest ally z 217%, x none", !!wind(b, z) && near(wind(b, z)!.initial, 2.17 * atk) && !wind(b, x));
-  ok("L4: Azurestorm gets 50% of an ally's shield", !!wind(b, a) && near(wind(b, a)!.initial, 0.5 * 2.17 * atk), String(wind(b, a)?.initial));
-  const tgt = E.KIT.target!(a, sk(a, "327_02").ir, allies);
-  ok("KB target rule: an ally without a Wind Shield (x)", tgt?.target === x, String(tgt?.rule));
+  ok("target y 25% max HP", near(windTotal(b, y), 0.25 * MAX_HP), String(windTotal(b, y)));
+  ok("x and z 9% each", near(windTotal(b, x), 0.09 * MAX_HP) && near(windTotal(b, z), 0.09 * MAX_HP));
+  ok("he: 9% + 50% of the 43% the others gained", near(windTotal(b, a), (0.09 + 0.5 * 0.43) * MAX_HP), String(windTotal(b, a)));
+  ok("one live Wind Shield per bearer", allies.every((e: any) => liveWinds(e).length === 1));
 }
 
-sec("[3] Wind Shield rules: cap, one per unit, duration, lost ⇒ +12% bar");
+sec("[3] Wind Shield rules: amounts add up, cap, duration restarted, nothing on loss");
 {
-  const { b, a, allies, foes } = await match([unit(327, 20000), unit(220, 20000)], [weak(220, 300000)]);
+  const { b, a, allies, foes } = await match([unit(327, HP), unit(200, HP)], [weak(205, 300000)]);
   const x = allies.find((m: any) => m !== a);
-  const atk0 = a.prop("atk");
-  E.grantWind(b, a, x, atk0 * 100, "t", "t");
-  ok("capped at 600% initial ATK", near(wind(b, x)!.shield.value, 6 * atk0));
-  const big = wind(b, x)!.shield;
-  E.grantWind(b, a, x, atk0, "t", "t");
-  ok("smaller re-grant keeps the larger shield", wind(b, x)!.shield === big && x.shields.filter((s: any) => !s.broken).length === 1);
+  const spd0 = a.prop("spd"), cap = 0.6 * MAX_HP;
+  E.grantWind(b, a, x, 1000, "t", "t");
   await turnEnd(b, x); await turnEnd(b, x);
-  ok("2 bearer turns: still there", !!wind(b, x) && wind(b, x)!.turns === 1);
-  const spd = a.prop("spd");
-  const m = b.trace.length;
-  await turnEnd(b, x);
-  ok("3rd bearer turn end: expired, mark removed", !wind(b, x) && big.broken && !x.statuses.some((s: any) => s.def.id === E.WIND_ID));
-  ok("lost ⇒ Azurestorm +12% bar, -15 SPD", since(b, m).some((t: any) => t.t === "TIMELINE_SHIFT" && t.id === a.id && t.percent === 0.12) && a.prop("spd") === spd - 15);
+  ok("2 bearer turns: 1 left", wind(b, x)!.turns === 1);
   E.grantWind(b, a, x, 500, "t", "t");
+  await b.drainEvents();
+  ok("a second grant adds up (1500) and restarts the 3 turns", near(windTotal(b, x), 1500) && wind(b, x)!.turns === 3 && liveWinds(x).length === 1);
+  ok("still one Wind Shield for the SPD", a.prop("spd") === spd0 + 20, "x + his L4 one: " + a.prop("spd"));
+  ok("L4 counts each grant alone: 500 + 250", near(windTotal(b, a), 750), String(windTotal(b, a)));
+  E.grantWind(b, a, x, MAX_HP, "t", "t");
+  await b.drainEvents();
+  ok("capped at 60% of his max HP", near(windTotal(b, x), cap), String(windTotal(b, x)));
+  ok("L4 reads what was really gained", near(windTotal(b, a), 750 + 0.5 * (cap - 1500)), String(windTotal(b, a)));
+  const own = windTotal(b, a);
+  await turnEnd(b, x);
+  E.grantWind(b, a, x, 1000, "t", "t");
+  await b.drainEvents();
+  ok("at the cap: only the duration restarts", near(windTotal(b, x), cap) && wind(b, x)!.turns === 3 && near(windTotal(b, a), own));
+  await hit(b, foes[0], x, 7000);
+  const left = windTotal(b, x);
+  E.grantWind(b, a, x, 1000, "t", "t");
+  ok("a used shield is refilled by the new amount", left < cap && near(windTotal(b, x), left + 1000));
+  const sh = wind(b, x)!.shield, spd = a.prop("spd"), m = b.trace.length;
+  await turnEnd(b, x); await turnEnd(b, x); await turnEnd(b, x);
+  ok("3rd bearer turn end: expired, mark removed", !wind(b, x) && sh.broken && !x.statuses.some((s: any) => s.def.id === E.WIND_ID));
+  ok("expired ⇒ -10 SPD, no action bar", a.prop("spd") === spd - 10 && !since(b, m).some((t: any) => t.t === "TIMELINE_SHIFT"));
+  E.grantWind(b, a, x, 500, "t", "t");
+  await b.drainEvents();
   const m2 = b.trace.length;
   await hit(b, foes[0], x, 50000);
-  ok("broken by damage ⇒ lost (+12% bar)", !wind(b, x) && since(b, m2).some((t: any) => t.t === "TIMELINE_SHIFT" && t.id === a.id && t.percent === 0.12));
+  ok("broken by damage ⇒ gone, no action bar", !wind(b, x) && !since(b, m2).some((t: any) => t.t === "TIMELINE_SHIFT" && t.id === a.id));
 }
 
-sec("[4] Passive: action-end Wind Shield on an ally <40%, cooldown 2 of his turns; sealed / controlled ⇒ nothing");
+sec("[4] Passive: at a turn end he releases Guard on an ally below 40%; cooldown 2 of his turns; sealed / controlled ⇒ nothing");
 {
-  const { b, a, allies, foes } = await match([unit(327, 20000), unit(220, 20000), unit(306, 20000)], [weak(220, 300000)]);
+  const { b, a, allies, foes } = await match([unit(327, HP), unit(200, HP), unit(203, HP)], [weak(205, 300000)]);
   const [x, y] = allies.filter((m: any) => m !== a);
+  setRatio(x, 0.41);
+  await turnEnd(b, foes[0]);
+  ok("41%: nothing", !wind(b, x) && E.guardCooldown(a) === 0);
   setRatio(x, 0.3); setRatio(y, 0.35);
+  b.teams[0].orbs.orb = 4;
   await actionEnd(b, foes[0]);
-  ok("enemy action end: lowest ally <40% (x) gets 217%", !!wind(b, x) && near(wind(b, x)!.initial, 2.17 * a.prop("atk")) && !wind(b, y));
-  await actionEnd(b, foes[0]);
-  ok("cooldown: y gets nothing on the next action", !wind(b, y));
+  ok("an action end alone is not a turn end", !wind(b, x));
+  await turnEnd(b, foes[0]);
+  ok("enemy turn end: the lowest ally (x) 25%, y 9%", near(windTotal(b, x), 0.25 * MAX_HP) && near(windTotal(b, y), 0.09 * MAX_HP));
+  ok("he: 9% + 50% of 34%", near(windTotal(b, a), 0.26 * MAX_HP), String(windTotal(b, a)));
+  ok("no onibi paid, cooldown 2", b.teams[0].orbs.current === 4 && E.guardCooldown(a) === 2);
+  await turnEnd(b, foes[0]);
+  ok("cooldown: no second release", near(windTotal(b, x), 0.25 * MAX_HP));
   await turnEnd(b, a);
-  await actionEnd(b, foes[0]);
-  ok("after 1 of his turns: still cooling down", !wind(b, y));
+  ok("after 1 of his turns: still cooling down", E.guardCooldown(a) === 1 && near(windTotal(b, x), 0.25 * MAX_HP));
   await turnEnd(b, a);
-  await actionEnd(b, foes[0]);
-  ok("after 2 of his turns: y gets one", !!wind(b, y));
+  ok("end of his 2nd turn: released again, adds up", near(windTotal(b, x), 0.5 * MAX_HP) && E.guardCooldown(a) === 2, String(windTotal(b, x)));
 
-  const s = await match([unit(327, 20000), unit(220, 20000)], [weak(220, 300000)]);
-  const sx = s.allies.find((m: any) => m !== s.a);
-  setRatio(sx, 0.3);
-  s.a.addStatus(sealDef(), s.foes[0].id, 1, 99, [], 1);
-  await actionEnd(s.b, s.foes[0]);
-  ok("sealed ⇒ no action-end shield", !wind(s.b, sx));
-  const c = await match([unit(327, 20000), unit(220, 20000)], [weak(220, 300000)]);
-  const cx = c.allies.find((m: any) => m !== c.a);
-  setRatio(cx, 0.3);
-  c.a.addStatus(StatusBook.get("stun"), c.foes[0].id, 1, 5, [], 1);
-  await actionEnd(c.b, c.foes[0]);
-  ok("stunned (not 可行动) ⇒ no action-end shield", !wind(c.b, cx));
+  const o = await match([unit(327, HP), unit(200, HP)], [weak(205, 300000)]);
+  const ox = o.allies.find((m: any) => m !== o.a);
+  setRatio(ox, 0.3);
+  await turnEnd(o.b, ox);
+  ok("released at the bearer's own turn end: 3 full turns left", wind(o.b, ox)?.turns === 3 && !wind(o.b, ox)!.skipOwn, String(wind(o.b, ox)?.turns));
+  const h = await match([unit(327, HP), unit(200, HP)], [weak(205, 300000)]);
+  setRatio(h.a, 0.3);
+  await turnEnd(h.b, h.foes[0]);
+  ok("he is the low ally himself: 25% on himself", near(windTotal(h.b, h.a), (0.25 + 0.045) * MAX_HP), String(windTotal(h.b, h.a)));
+
+  for (const [why, st] of [["sealed", sealDef()], ["stunned (not 可行动)", StatusBook.get("stun")]] as const) {
+    const s = await match([unit(327, HP), unit(200, HP)], [weak(205, 300000)]);
+    const sx = s.allies.find((m: any) => m !== s.a);
+    setRatio(sx, 0.3);
+    s.a.addStatus(st, s.foes[0].id, 1, 99, [], 1);
+    await turnEnd(s.b, s.foes[0]);
+    ok(why + " ⇒ no release", !wind(s.b, sx));
+  }
+  const t = await match([unit(327, HP), unit(327, HP), unit(200, HP)], [weak(205, 300000)]);
+  const tx = t.allies.find((m: any) => !E.isAzurestorm(m));
+  setRatio(tx, 0.3);
+  await turnEnd(t.b, t.foes[0]);
+  ok("two on one side: one release (unique effect), no L4 ping-pong", near(windTotal(t.b, tx), 0.25 * MAX_HP) && t.b.trace.length < 2000, String(windTotal(t.b, tx)));
 }
 
-sec("[5] Passive damage reduction: 5% per allied unit with any shield (max 30%)");
+sec("[5] L4 on any shield; the old damage reductions and crit overflow are gone");
 {
-  const { b, a, allies, foes } = await match([unit(327, 200000), unit(220, 20000), unit(306, 20000), unit(328, 20000)], [weak(220, 300000)]);
+  const { b, a, allies, foes } = await match([unit(327, HP, { cri: 130 }), unit(200, HP), unit(203, HP)], [weak(205, 300000)]);
   const [x, y] = allies.filter((m: any) => m !== a);
-  x.addShield({ value: 100000, sourceId: x.id, tag: "t" });
-  y.addShield({ value: 100000, sourceId: y.id, tag: "t" });
+  grantTimedShield(b, x, x, 4000, 3, { tag: "t", skill: "t", reason: "t" });
   await b.drainEvents();
-  const n = allies.filter((m: any) => m.shields.some((s: any) => !s.broken && s.value > 0)).length;
+  ok("another kit's shield (4000) ⇒ he gains a 2000 Wind Shield", near(windTotal(b, a), 2000));
+  grantTimedShield(b, a, a, 4000, 3, { tag: "t", skill: "t", reason: "t" });
+  await b.drainEvents();
+  ok("his own shields do not count", near(windTotal(b, a), 2000));
+  E.grantWind(b, a, y, 3000, "t", "t");
+  await b.drainEvents();
   const m = b.trace.length;
-  await hit(b, foes[0], a, 1000);
-  const dr = since(b, m).find((t: any) => t.t === "DAMAGE_REDUCED" && t.by === "风符·守");
-  ok("x, y (plain shields) + L4 self Wind Shield ⇒ 3 shielded ⇒ 15%", n === 3 && !!dr && near(dr.ratio, 0.15), String(dr?.ratio) + " n=" + n);
-  ok("L4 fired on a non-Wind shield (50% of 100000, capped 600% ATK)", near(wind(b, a)!.initial, Math.min(50000, 6 * a.prop("atk"))));
+  await hit(b, foes[0], a, 1000); await hit(b, foes[0], y, 1000);
+  ok("no damage reduction on him or the bearers", !since(b, m).some((t: any) => t.t === "DAMAGE_REDUCED"));
+  ok("no crit DMG from crit overflow", near(a.prop("crid"), 1.5), String(a.prop("crid")));
 }
 
-sec("[6] L5: initial crit overflow 10% ⇒ Wind Shield bearers -20% damage taken, +20% crit DMG");
+sec("[6] Windstill: Azure Dragon's Fall (AI): 20% max HP AoE + one hit per Wind Shield (−20%/repeat), L3 shields, L4 heal, L5 cooldown");
 {
-  const { b, a, allies, foes } = await match([unit(327, 20000, { cri: 110 }), unit(220, 2000000)], [weak(220, 300000)]);
-  const x = allies.find((m: any) => m !== a);
-  ok("crit DMG +0.2", a.statuses.some((s: any) => s.def.id === "327_l5_crid") && near(a.prop("crid"), 1.7), String(a.prop("crid")));
-  E.grantWind(b, a, x, 1000, "t", "t");
-  const m = b.trace.length;
-  await hit(b, foes[0], x, 1000);
-  const dr = since(b, m).find((t: any) => t.t === "DAMAGE_REDUCED" && t.by === "风盾 L5");
-  ok("bearer takes 20% less", !!dr && near(dr.ratio, 0.2), String(dr?.ratio));
-  const n = await match([unit(327, 20000), unit(220, 2000000)], [weak(220, 300000)]);
-  ok("no overflow ⇒ no crit DMG status", !n.a.statuses.some((s: any) => s.def.id === "327_l5_crid"));
-}
-
-sec("[7] Windstill: Azure Dragon's Fall (AI): L4 heal, 174% AoE + one hit per Wind Shield (−20%/repeat), L5 reset");
-{
-  const { b, a, allies, foes } = await match([unit(327, 200000, { spd: 300 }), unit(220, 200000), unit(306, 200000)], [weak(220, 3000000)]);
+  const { b, a, allies, foes } = await match([unit(327, HP, { spd: 300 }), unit(200, HP), unit(203, HP)], [weak(205, 3000000)]);
   const [x, y] = allies.filter((m: any) => m !== a);
-  for (const m of allies) E.grantWind(b, a, m, 2000, "t", "t");
-  await b.drainEvents();
+  setRatio(x, 0.3);
+  await turnEnd(b, foes[0]);
+  ok("setup: Guard released, cooldown 2", E.guardCooldown(a) === 2);
   const wx = wind(b, x)!;
   wx.shield.value = 100; wx.turns = 1;
   setRatio(x, 0.5);
-  const hpx = x.hp;
+  const hpx = x.hp, y0 = windTotal(b, y);
   b.teams[0].orbs.orb = 8;
   const m = b.trace.length;
   await b.runTurn(a, "NORMAL");
   const tr = since(b, m);
   ok("AI: every ally has a Wind Shield ⇒ Dragon's Fall", tr.some((t: any) => t.t === "AI_DECISION" && t.actor === a.id && t.reason === "BETTING_RULE" && t.chosen === sk(a, "327_03").name));
   ok("3 onibi paid", b.teams[0].orbs.current === 5, String(b.teams[0].orbs.current));
-  ok("L4: x healed 35% of its remaining 100", near(x.hp - hpx, 35, 0.05), String(x.hp - hpx));
-  const dmg = tr.filter((t: any) => t.t === "DAMAGE" && t.src === a.id && t.dst === foes[0].id);
+  const dmg = tr.filter((t: any) => t.t === "DAMAGE" && t.src === a.id && t.dst === foes[0].id).map((t: any) => Number(t.breakdown.base));
   ok("1 AoE + 3 per-shield hits on the single enemy", dmg.length === 4, String(dmg.length));
-  const f = dmg.map((t: any) => Number(t.final));
-  ok("repeats: 100 / 80 / 60 % of the first hit", near(f[1], f[0]) && near(f[2], f[0] * 0.8) && near(f[3], f[0] * 0.6), f.map(v => v.toFixed(0)).join(","));
-  ok("L5: x's shield raised to 72% of 2000 and its duration restarted", near(wind(b, x)!.shield.value, 1440) && wind(b, x)!.turns === 3);
-  ok("L5: own shield duration restarted (his own turn end skipped)", wind(b, a)!.turns === 3, String(wind(b, a)?.turns));
-  void y;
+  ok("bases 20% max HP, then 100 / 80 / 60 %", [1, 1, 0.8, 0.6].every((k, i) => near(dmg[i], 0.2 * MAX_HP * k)), dmg.map((v: number) => v.toFixed(0)).join(","));
+  ok("L3: x 100 + 9%, y + 9%, durations restarted", near(windTotal(b, x), 100 + 0.09 * MAX_HP) && near(windTotal(b, y), y0 + 0.09 * MAX_HP) && wind(b, x)!.turns === 3);
+  ok("L4 after L3: x healed 35% of 100 + 9%", near(x.hp - hpx, 0.35 * (100 + 0.09 * MAX_HP)), String(x.hp - hpx));
+  const at = (f: (t: any) => boolean) => tr.findIndex(f);
+  ok("order: damage, shields, heal", at((t: any) => t.t === "DAMAGE") < at((t: any) => t.t === "SHIELD_APPLY") && at((t: any) => t.t === "SHIELD_APPLY") < at((t: any) => t.t === "HEAL" && t.dst === x.id));
+  ok("L5 -1, then his turn end -1: ready again", E.guardCooldown(a) === 0, String(E.guardCooldown(a)));
+}
+{
+  const { b, a, allies, foes } = await match([unit(327, 100000, { spd: 300 }), unit(200, HP)], [weak(205, 3000000)]);
+  const x = allies.find((m: any) => m !== a);
+  E.grantWind(b, a, a, 2000, "t", "t");
+  const m = b.trace.length;
+  await E.KIT.damageHook!(sk(a, "327_03").ir)!.run(b, a, []);
+  await E.KIT.afterCast!(b, a, sk(a, "327_03").ir);
+  const dmg = since(b, m).filter((t: any) => t.t === "DAMAGE" && t.src === a.id && t.dst === foes[0].id).map((t: any) => Number(t.breakdown.base));
+  ok("242000 max HP: every hit capped at 750% initial ATK", dmg.length === 2 && dmg.every((v: number) => near(v, 7.5 * 3000)), dmg.join(","));
+  ok("L3 gives nothing to an ally without a Wind Shield", !wind(b, x));
 }
 
-sec("[8] AI rule");
+sec("[7] AI rule");
 {
-  const { b, a, allies } = await match([unit(327, 20000), unit(220, 20000)], [weak(220, 300000)]);
+  const { b, a, allies } = await match([unit(327, HP), unit(200, HP)], [weak(205, 300000)]);
   const x = allies.find((m: any) => m !== a);
   b.teams[0].orbs.orb = 2;
   ok("not all shielded, 2 onibi ⇒ Guard", E.KIT.ruleSkill!(b, a, costOf(b, a))?.skill === sk(a, "327_02"));
@@ -238,23 +287,24 @@ sec("[8] AI rule");
   ok("not all shielded, 1 onibi ⇒ basic", E.KIT.ruleSkill!(b, a, costOf(b, a))?.skill === sk(a, "327_01"));
 }
 
-sec("[9] Full battle");
-{
-  const { b, a } = await match([unit(327, 30000, { spd: 150, cri: 105 }), unit(220, 30000), unit(306, 30000)],
-    [unit(220, 30000, { cri: 60 }), unit(306, 30000, { cri: 60 }), unit(328, 30000, { cri: 60 })], 3, false);
+sec("[8] Full battles");
+for (const seed of [3, 4, 5]) {
+  const { b, a } = await match([unit(327, 30000, { spd: 150 }), unit(200, 30000), unit(203, 30000)],
+    [unit(327, 30000, { spd: 140 }), unit(205, 30000, { cri: 60 }), unit(215, 30000, { cri: 60 })], seed, false);
+  let over = 0;
+  const cap = 0.6 * 30000 * SCALE * 1.001;
+  const push = b.trace.push.bind(b.trace);
+  b.trace.push = (...r: any[]) => { for (const e of b.allEntities()) if (windTotal(b, e) > cap) over++; return push(...r); };
   await b.run();
-  const tr = b.trace as any[];
-  ok("battle finishes", b.winner !== undefined && b.winner !== null, String(b.winner));
-  ok("Guard cast", tr.some((t: any) => t.t === "SKILL_CAST" && t.actor === a.id && t.skill === sk(a, "327_02").name));
-  ok("Dragon's Fall cast", tr.some((t: any) => t.t === "SKILL_CAST" && t.actor === a.id && t.skill === sk(a, "327_03").name));
-  ok("Wind Shields applied", tr.filter((t: any) => t.t === "SHIELD_APPLY" && t.src === a.id).length >= 3);
-  ok("Azurestorm decides through the hand-written rule", tr.some((t: any) => t.t === "AI_DECISION" && t.actor === a.id && t.reason === "BETTING_RULE"));
+  const tr = b.trace as any[], cast = (id: string) => tr.filter((t: any) => t.t === "SKILL_CAST" && t.actor === a.id && t.skill === sk(a, id).name).length;
+  ok("battle " + seed + " finishes", b.winner !== undefined && b.winner !== null, "winner " + b.winner + ", casts 1/2/3: " + ["327_01", "327_02", "327_03"].map(cast).join("/"));
+  ok("Guard and Dragon's Fall cast, never above the cap", cast("327_02") > 0 && cast("327_03") > 0 && over === 0, "over " + over);
 }
 
-sec("[10] BASE mode: nothing answers");
+sec("[9] BASE mode: nothing answers");
 {
   setSkillLevelMode("BASE");
-  const { b, a, installed } = await match([unit(327, 20000)], [weak(220, 20000)]);
+  const { b, a, installed } = await match([unit(327, HP)], [weak(200, HP)]);
   ok("BASE: nothing installed", installed.length === 0);
   ok("BASE: no after-cast", (await E.KIT.afterCast!(b, a, { id: "327_01" })) === false);
   ok("BASE: no rule / damage hook", E.KIT.ruleSkill!(b, a, costOf(b, a)) === null && E.KIT.damageHook!({ id: "327_03" }) === null);

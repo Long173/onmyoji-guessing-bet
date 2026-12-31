@@ -99,22 +99,27 @@ sec("[A3] 炼狱虐杀: one AoE (1 Reason per enemy), then 63% follow-ups until 
   ok("patched: no 1-turn 理性 status from the cast", !a.hasStatus("3641_1"));
 }
 
-sec("[A4] kill ⇒ 诛灭 on the victim, 无间杀戮 form; slaughter hits allies; +1 Reason per ally turn end; back at 9");
+sec("[A4] kill ⇒ 诛灭 (steals 30% initial ATK), 无间杀戮 form; slaughter hits enemies only, back to 6 Reason; +1 per ally turn end; back at 6");
 {
-  const b = await match([unit(364, 900000, { atk: 50000 }), unit(201, 900000)], [unit(201, 2000), unit(201, 900000)]);
-  const [a, ally] = b.teams[0].members, [weak] = b.teams[1].members;
+  const b = await match([unit(364, 900000, { atk: 50000 }), unit(201, 900000)], [unit(201, 2000), unit(201, 900000), unit(201, 900000)]);
+  const [a, ally] = b.teams[0].members, [weak, f2, f3] = b.teams[1].members;
+  const atk0 = a.prop("atk");
   await cast(b, a, "364_01", weak);
-  ok("victim killed and carries 诛灭", !weak.alive && weak.hasStatus(ANNIHILATE_ID));
+  ok("victim killed and carries 诛灭: -30% of its initial ATK, Asura gets it", !weak.alive && weak.hasStatus(ANNIHILATE_ID)
+    && near(weak.prop("atk"), weak.base.atk * 0.7) && near(a.prop("atk") - atk0, weak.base.atk * 0.3), String(a.prop("atk") - atk0));
   ok("form switched to 无间杀戮 (immune)", asuraForm(a) === "SLAUGHTER" && asuraImmune(a));
-  const m = b.trace.length;
+  await setReason(b, a, 5, "TEST");
+  let m = b.trace.length;
   await dispatch(b, EV.TURN_START, a);
   const hurt = new Set(dmgFrom(b, m, a.id).map(t => t.dst));
-  ok("turn start (<9 Reason): slaughter hits every other unit, ally included", hurt.has(ally.id) && hurt.size === 2 && !hurt.has(a.id), [...hurt].join(","));
-  ok("no refill in slaughter form", reasonOf(a) === 8, String(reasonOf(a)));
+  ok("turn start (<6 Reason): slaughter hits every enemy, no ally", hurt.has(f2.id) && hurt.has(f3.id) && hurt.size === 2 && !hurt.has(ally.id), [...hurt].join(","));
+  ok("then Reason recovers to 6, still 无间杀戮", reasonOf(a) === 6 && asuraForm(a) === "SLAUGHTER", String(reasonOf(a)));
+  await setReason(b, a, 5, "TEST");
   await dispatch(b, EV.TURN_END, ally);
-  ok("ally turn end: +1 Reason", reasonOf(a) === 9);
+  ok("ally turn end: +1 Reason", reasonOf(a) === 6);
+  m = b.trace.length;
   await dispatch(b, EV.TURN_START, a);
-  ok("9 Reason at turn start ⇒ back to 天魔威压", asuraForm(a) === "CRUSH" && reasonOf(a) === 9);
+  ok("6 Reason at turn start ⇒ back to 天魔威压, refill to 9, no slaughter", asuraForm(a) === "CRUSH" && reasonOf(a) === 9 && dmgFrom(b, m, a.id).length === 0);
 }
 
 sec("[K1] 鬼童丸: L5 先机 隐匿; 修罗骸锁 chains, 狂 at turn end; concealment lifted after an own-turn attack");

@@ -139,7 +139,7 @@ export function placeFlower(battle: any, o: Entity, dst: Entity): void {
 /** A hit lands on the bearer (after immunity, before shields): half of it becomes Odokuro's HP loss. */
 async function shareDamage(battle: any, o: Entity, ctx: any): Promise<void> {
   const v: Entity | undefined = ctx?.input?.target, res = ctx?.result;
-  if (!v || !res || v.id === o.id || v.teamId !== o.teamId || !o.alive || !hasFlower(v)) return;
+  if (!v || !res || ctx.cancelled || v.id === o.id || v.teamId !== o.teamId || !o.alive || !hasFlower(v)) return;
   if (!(res.final > 0) || res.canBeShared === false || isShareDamage(ctx) || v.statuses.some(s => s.def.name === "孤立")) return;
   if (o.hp <= 1) return;
   const moved = res.final * ODOKURO.share;

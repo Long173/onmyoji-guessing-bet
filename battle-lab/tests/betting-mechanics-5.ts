@@ -10,10 +10,10 @@ import { shiftBar } from "../compile/betting-shared.ts";
 import { flushBarReactions } from "../compile/betting-bar.ts";
 import { GARUDA, FEATHER_ID, hasFeather, featherMisses } from "../compile/betting-garuda.ts";
 import { MOMIJI, BURNT_ID, GUARD_ID, EROSION_ID, woodsStacks, burntStacks, applyBurnt } from "../compile/betting-momiji.ts";
-import { HANNYA, MARK_ID, HATRED_ID, SEAL_ID, hatredMarks, fieldOpen, masksLeft, gainMarks } from "../compile/betting-hannya.ts";
+import { MARK_ID, HATRED_ID, SEAL_ID, HANNYA_SHELTER_ID, SOUL_PROC_CODE, hatredMarks, fieldOpen, masksLeft, gainMarks } from "../compile/betting-hannya.ts";
 import { NYUNAI, BLOOD_ID, POSSESS_ID, bloodOf, possessedBy } from "../compile/betting-nyunai.ts";
 import { DamageType, TurnType } from "../kernel/types.ts";
-import { StatusBook } from "../kernel/status.ts";
+import { StatusBook, findImmuneStatus } from "../kernel/status.ts";
 import { resolveShiki } from "../../matches/names.ts";
 
 setSkillLevelMode("MAX");
@@ -179,11 +179,16 @@ sec("[3] 心狩鬼女红叶: 先机 枫起之舞, 林隐 / 叶之护, 叶刃, �
   ok("no 林隐 copy from the compiled 乌翎 slot", woodsStacks(m) === 0);
 }
 
-sec("[4] 御怨般若: 仇恨印记, 积重难返 gate, 封印结界, branches, 仇恨蔓延");
+/** Announces a soul activation of `owner` the way the engine is asked to (code SOUL_PROC, `turn` stamped by the producer). */
+const soulProc = (b: any, owner: any, turn: number) => b.bus.dispatch(SOUL_PROC_CODE, { battle: b, owner, soul: "test", key: "test", turn }, owner.id, owner.teamId, (id: number) => b.teamOf(id));
+const dmgBy = (b: any, mark: number, e: any) => since(b, mark).filter((t: any) => t.t === "DAMAGE" && t.src === e.id);
+const closeAll = async (b: any, h: any, foe: any) => { while (fieldOpen(h)) await turnEnd(b, foe); };
+
+sec("[4] 御怨般若 (November 2026 rework): 仇恨印记, 庇护, 积重难返, 封印结界, 仇恨蔓延");
 {
   const { b, find, enemies } = await match([unit(331, 16000, { atk: 4000, spd: 139 }), unit(201, 20000), unit(201, 20000)], 6);
   const h = find(331), foes = enemies();
-  ok("先机 L5: 6 marks (+60% effect RES, 30% damage reduction)", hatredMarks(h) === 6 && near(h.prop("efr"), 0.6, 1e-9) && near(h.prop("dmgTakenD"), -0.3, 1e-9),
+  ok("先机 L5: 6 marks (30% damage reduction, no effect RES any more)", hatredMarks(h) === 6 && near(h.prop("efr"), 0, 1e-9) && near(h.prop("dmgTakenD"), -0.3, 1e-9),
     hatredMarks(h) + " " + h.prop("efr") + " " + h.prop("dmgTakenD"));
   b.teams[1].orbs.orb = 3;
   ok("AI: 6 marks ⇒ 积重难返 gated ⇒ 予愿必还", selectSkillByAI(b, h, foes)?.ir?.id === "331_03");
@@ -191,43 +196,177 @@ sec("[4] 御怨般若: 仇恨印记, 积重难返 gate, 封印结界, branches, 
   ok("AI: no onibi ⇒ 恨返", selectSkillByAI(b, h, foes)?.ir?.id === "331_01");
   let mark = b.trace.length;
   await sk(h, "331_01").execute(b, h, foes[0]);
-  let hits = since(b, mark).filter((t: any) => t.t === "DAMAGE" && t.src === h.id);
-  ok("恨返 outside the field: 1 × 125%, +1 mark", hits.length === 1 && near(Number(hits[0].breakdown.base), 5000, 0.01) && hatredMarks(h) === 7);
+  let hits = dmgBy(b, mark, h);
+  ok("恨返 outside the field: 1 × 125% ATK, +1 mark", hits.length === 1 && near(Number(hits[0].breakdown.base), 5000, 0.01) && hatredMarks(h) === 7);
   b.turn = 50;
-  await b.damage(foes[0], h, 10, DamageType.NORMAL);
   h.addStatus(stun(), foes[0].id, 1, 1, [], null);
   const p0 = pos(b, h);
   gainMarks(b, h, 5, "test");
-  ok("reaching 9 (capped): controls removed and +35% bar (Global)", hatredMarks(h) === 9 && !h.hasStatus("stun") && near(pos(b, h) - p0, 3500, 1e-6), String(pos(b, h) - p0));
-  ok("AI: 9 marks ⇒ 积重难返 (0 onibi)", selectSkillByAI(b, h, foes)?.ir?.id === "331_02");
+  ok("reaching 9 (capped): controls removed and +45% bar", hatredMarks(h) === 9 && !h.hasStatus("stun") && near(pos(b, h) - p0, 4500, 1e-6), String(pos(b, h) - p0));
+  ok("…45% damage reduction", near(h.prop("dmgTakenD"), -0.45, 1e-9));
+  const shelter = () => h.statuses.find((s: any) => s.def.id === HANNYA_SHELTER_ID);
+  ok("…L4: 庇护 for 1 of Hannya's turns", shelter()?.remaining === 1 && shelter()?.def.durationPolicy === "TARGET_TURN");
+  const blocked = [stun(), stun(), StatusBook.get("silence")!].map(d => findImmuneStatus(h, d, true)?.def.id === HANNYA_SHELTER_ID);
+  ok("庇护 blocks every control of one skill", blocked.every(Boolean));
+  await b.withinResolution({ id: "SKILL:x", type: "SKILL" }, () => actionEnd(b, foes[1]));
+  ok("…a counterattack inside that skill does not end it", !!shelter());
+  await actionEnd(b, foes[0]);
+  ok("…it is used up when the action ends", !shelter());
+
+  ok("AI: 9 marks, no field ⇒ 积重难返 (0 onibi)", selectSkillByAI(b, h, foes)?.ir?.id === "331_02");
+  const spd0 = foes.map((v: any) => v.prop("spd")), cri0 = foes.map((v: any) => v.prop("cri"));
   mark = b.trace.length;
   await sk(h, "331_02").execute(b, h, foes[0]);
-  ok("积重难返: 9 marks spent, 9 masks", hatredMarks(h) === 0 && masksLeft(h) === 9);
-  ok("…every enemy: passives suppressed, souls sealed, crit -30%", foes.every((v: any) => v.statuses.some((s: any) => s.def.id === SEAL_ID && s.def.suppressPassive && s.def.suppressSoul)) 
-    && foes[0].statuses.find((s: any) => s.def.id === SEAL_ID).effects.some((e: any) => e.prop === "cri" && near(e.value, HANNYA.demonCrit)));
-  ok("…Hannya +30 SPD", near(h.prop("spd"), 139 + HANNYA.fieldSpd, 1e-9));
+  ok("积重难返: the 9 marks are kept, 9 masks", hatredMarks(h) === 9 && masksLeft(h) === 9 && near(h.prop("dmgTakenD"), -0.45, 1e-9));
+  ok("…every enemy: passives suppressed, souls sealed", foes.length === 5 && foes.every((v: any) => v.statuses.some((s: any) => s.def.id === SEAL_ID && s.def.suppressPassive && s.def.suppressSoul)));
+  ok("…every enemy: SPD -20%", foes.every((v: any, i: number) => near(v.prop("spd"), spd0[i] * 0.8, 1e-9)), foes.map((v: any) => v.prop("spd")).join(","));
+  ok("…no 仇鬼: enemy crit unchanged", foes.every((v: any, i: number) => near(v.prop("cri"), cri0[i], 1e-9))
+    && foes.every((v: any) => !v.statuses.find((s: any) => s.def.id === SEAL_ID).effects.some((e: any) => e.prop === "cri")));
+  ok("…no SPD bonus for Hannya", near(h.prop("spd"), 139, 1e-9), String(h.prop("spd")));
   ok("…no 仇恨蔓延 / no mark from the compiled slots", !since(b, mark).some((t: any) => t.t === "STATUS_APPLY" && (t.status === HATRED_ID || t.status === MARK_ID)));
-  ok("AI: field open ⇒ 积重难返 gated", selectSkillByAI(b, h, foes)?.ir?.id === "331_01");
+  b.teams[1].orbs.orb = 0;
+  ok("AI: 9 marks but field open ⇒ 积重难返 gated", selectSkillByAI(b, h, foes)?.ir?.id === "331_01");
   mark = b.trace.length;
   await sk(h, "331_01").execute(b, h, foes[0]);
-  hits = since(b, mark).filter((t: any) => t.t === "DAMAGE" && t.src === h.id);
-  ok("恨返 in the field: 2 × 100% with 15% lifesteal, no mark", hits.length === 2 && hits.every((t: any) => near(Number(t.breakdown.base), 4000, 0.01)) && hatredMarks(h) === 0);
-  b.teams[1].orbs.orb = 8;
-  mark = b.trace.length;
-  await sk(h, "331_03").execute(b, h, foes[0]);
-  hits = since(b, mark).filter((t: any) => t.t === "DAMAGE" && t.src === h.id);
-  ok("予愿必还 in the field: 3 × 80% + 2 waves × 80% on all 5", hits.length === 3 + 2 * 5 && hits.every((t: any) => near(Number(t.breakdown.base), 3200, 0.01)), String(hits.length));
+  hits = dmgBy(b, mark, h);
+  ok("恨返 in the field: 2 × 100% ATK", hits.length === 2 && hits.every((t: any) => near(Number(t.breakdown.base), 4000, 0.01)));
+
   for (let i = 0; i < 8; i++) await turnEnd(b, foes[i % 5]);
-  ok("8 enemy turn ends ⇒ 1 mask left", fieldOpen(h) && masksLeft(h) === 1);
+  ok("8 enemy turn ends ⇒ 1 mask left, marks still there", fieldOpen(h) && masksLeft(h) === 1 && hatredMarks(h) === 9);
   mark = b.trace.length;
   await turnEnd(b, foes[0]);
-  ok("9th ⇒ field closed, seals removed, 仇恨蔓延 on the enemies", !fieldOpen(h) && !foes.some((v: any) => v.hasStatus(SEAL_ID)) && foes.some((v: any) => v.hasStatus(HATRED_ID))
-    && near(h.prop("spd"), 139, 1e-9));
-  const hated = foes.find((v: any) => v.hasStatus(HATRED_ID));
-  ok("仇恨蔓延: crit +50%, damage dealt -35%", !!hated && near(hated.prop("dmgDealtB"), -0.35, 1e-9));
-  const before = hatredMarks(h);
-  await sk(h, "331_01").execute(b, h, hated);
-  ok("attacking a 仇恨蔓延 enemy: +1 (cast) +1 (仇恨蔓延)", hatredMarks(h) === before + 2, before + "→" + hatredMarks(h));
+  ok("9th ⇒ field closed: seals and slow removed, all marks removed", !fieldOpen(h) && !foes.some((v: any) => v.hasStatus(SEAL_ID)) && hatredMarks(h) === 0
+    && near(h.prop("dmgTakenD"), 0, 1e-9) && foes.every((v: any, i: number) => near(v.prop("spd"), spd0[i], 1e-9)));
+  const left = (v: any) => v.statuses.find((s: any) => s.def.id === HATRED_ID)?.remaining;
+  const hated = foes.filter((v: any) => v.hasStatus(HATRED_ID));
+  ok("仇恨蔓延 on the enemies (0% effect RES): 2 bearer turns, 3 on the one whose turn is ending", hated.length === 5
+    && left(foes[0]) === 3 && foes.slice(1).every((v: any) => left(v) === 2) && hated[0].statuses.find((s: any) => s.def.id === HATRED_ID).def.durationPolicy === "TARGET_TURN",
+    foes.map(left).join(","));
+  ok("…damage dealt -35%, crit unchanged", hated.every((v: any) => near(v.prop("dmgDealtB"), -0.35, 1e-9)) && foes.every((v: any, i: number) => near(v.prop("cri"), cri0[i], 1e-9)));
+  await sk(h, "331_01").execute(b, h, hated[0]);
+  ok("attacking a 仇恨蔓延 enemy: +1 (cast) +1 (仇恨蔓延)", hatredMarks(h) === 2, String(hatredMarks(h)));
+}
+
+sec("[4a] 御怨般若: marks from real enemy souls (EV.SOUL_PROC)");
+{
+  const fireSoul = { ...unit(201, 40000), soulIds: [14, 14, 14, 14] } as MatchEntry;
+  const { b, find } = await match([unit(331, 16000), unit(201, 20000)], 4, true, [fireSoul, fireSoul, unit(201, 20000)]);
+  await b.drainEvents();
+  ok("enemy souls acting at the battle start: +1 once (6 + 1)", hatredMarks(find(331)) === 7, String(hatredMarks(find(331))));
+  const own = await match([unit(331, 16000), fireSoul], 4);
+  await own.b.drainEvents();
+  ok("an ally's soul gives nothing", hatredMarks(own.find(331)) === 6, String(hatredMarks(own.find(331))));
+}
+{
+  // 封印结界 comes from a cast: sealing Hannya's passives neither stops the mask count nor keeps the field after a defeat.
+  const sealed = async (seed: number) => {
+    const m = await match([unit(331, 16000), unit(201, 20000)], seed);
+    const h = m.find(331), foes = m.enemies();
+    gainMarks(m.b, h, 9, "test");
+    await sk(h, "331_02").execute(m.b, h, foes[0]);
+    h.addStatus({ ...StatusBook.get("morph")!, id: "t5:seal", name: "压制", preventsAction: false }, foes[0].id, 1, 99, [], 1);
+    return { ...m, h, foes };
+  };
+  const one = await sealed(21);
+  for (let i = 0; i < 9; i++) await turnEnd(one.b, one.foes[i % 5]);
+  ok("Hannya's passives sealed: 9 enemy turn ends still close the field", !fieldOpen(one.h) && !one.foes.some((v: any) => v.hasStatus(SEAL_ID)), String(masksLeft(one.h)));
+  const two = await sealed(22);
+  await two.b.damage(two.foes[0], two.h, 1e9, "TRUE");
+  ok("…defeated while sealed: the field closes", two.h.dead && !two.foes.some((v: any) => v.hasStatus(SEAL_ID)));
+}
+
+sec("[4b] 御怨般若: 予愿必还 on max HP, 200% initial ATK cap, L5 masks");
+{
+  const { b, find, enemies } = await match([unit(331, 16000, { atk: 4000 }), unit(201, 20000), unit(201, 20000)], 16);
+  const h = find(331), foes = enemies(), foesHp = () => { for (const v of foes) v.hp = v.maxHp; };
+  b.teams[1].orbs.orb = 8;
+  let mark = b.trace.length;
+  await sk(h, "331_03").execute(b, h, foes[0]);
+  let hits = dmgBy(b, mark, h);
+  ok("no field: 3 × 7% own max HP + 1 wave on all 5", hits.length === 3 + 5 && hits.every((t: any) => near(Number(t.breakdown.base), h.maxHp * 0.07, 0.01)), hits.length + " " + hits[0]?.breakdown?.base + " maxHp " + h.maxHp);
+  ok("…+3 marks (6 → 9), no mask without a field", hatredMarks(h) === 9 && masksLeft(h) === 0);
+  await sk(h, "331_02").execute(b, h, foes[0]);
+  for (let i = 0; i < 5; i++) await turnEnd(b, foes[i]);
+  ok("5 enemy turn ends ⇒ 4 masks", masksLeft(h) === 4);
+  foesHp(); for (const m of b.teams[1].members) if (m !== h) m.hp = m.maxHp * 0.3;
+  b.teams[1].orbs.orb = 8; mark = b.trace.length;
+  await sk(h, "331_03").execute(b, h, foes[0]);
+  hits = dmgBy(b, mark, h);
+  ok("field: 3 hits + 2 waves, no extra hit for allies below 50% HP", hits.length === 3 + 2 * 5, String(hits.length));
+  ok("…L5: +2 masks (4 → 6), no mark gained", masksLeft(h) === 6 && hatredMarks(h) === 9);
+  for (let i = 0; i < 2; i++) { foesHp(); b.teams[1].orbs.orb = 8; await sk(h, "331_03").execute(b, h, foes[0]); }
+  ok("…never above 9 masks", masksLeft(h) === 9, String(masksLeft(h)));
+  b.teams[1].orbs.orb = 0; await turnEnd(b, foes[0]);
+  await sk(h, "331_03").execute(b, h, foes[0]);
+  ok("onibi-short cast (falls back to 恨返) restores no mask", masksLeft(h) === 8, String(masksLeft(h)));
+
+  const low = await match([unit(331, 40000, { atk: 2000 })], 17);
+  const h2 = low.find(331);
+  h2.addModifier({ prop: "atk", value: 1, mode: "ADD_RATE", source: "test" });
+  low.b.teams[1].orbs.orb = 8; mark = low.b.trace.length;
+  await sk(h2, "331_03").execute(low.b, h2, low.enemies()[0]);
+  hits = dmgBy(low.b, mark, h2);
+  ok("cap: 200% of the INITIAL ATK (4000, ATK buffs ignored)", h2.maxHp * 0.07 > 4000 && hits.length > 0 && hits.every((t: any) => near(Number(t.breakdown.base), 4000, 0.01)), String(hits[0]?.breakdown?.base));
+}
+
+sec("[4c] 御怨般若: marks from enemy soul effects, ally deaths, no crit marks");
+{
+  const { b, find, enemies, allies } = await match([unit(331, 16000), unit(201, 20000), unit(201, 20000)], 26);
+  const h = find(331), foes = enemies(), ally = allies().find((m: any) => m !== h);
+  clear(h, MARK_ID);
+  await soulProc(b, foes[0], 0); await soulProc(b, foes[1], 0);
+  ok("battle start: 1 mark however many enemy souls act", hatredMarks(h) === 1, String(hatredMarks(h)));
+  await soulProc(b, foes[0], 1); await soulProc(b, foes[0], 1); await soulProc(b, foes[2], 1);
+  ok("one action: 1 mark at most", hatredMarks(h) === 2, String(hatredMarks(h)));
+  await soulProc(b, foes[0], 2);
+  ok("next action: 1 more", hatredMarks(h) === 3);
+  await soulProc(b, ally, 3); await soulProc(b, h, 3);
+  ok("own side's souls give nothing", hatredMarks(h) === 3);
+  b.turn = 60;
+  foes[0].base.cri = 1;
+  await b.damage(foes[0], h, 10, DamageType.NORMAL);
+  ok("an enemy crit gives nothing any more", hatredMarks(h) === 3);
+  ally.hp = 1; await b.damage(foes[1], ally, 1e9, DamageType.NORMAL);
+  ok("L2: non-summon ally defeated: +3", !ally.alive && hatredMarks(h) === 6, String(hatredMarks(h)));
+  gainMarks(b, h, 3, "test");
+  await sk(h, "331_02").execute(b, h, foes[0]);
+  await soulProc(b, foes[0], 61);
+  foes[4].setTargetable(false, "test");
+  await closeAll(b, h, foes[1]);
+  ok("an enemy that is untargetable at the close loses the seal too", !foes[4].hasStatus(SEAL_ID));
+  foes[4].setTargetable(true, "test");
+  ok("no mark gained while the field is open", hatredMarks(h) === 0);
+  await turnStart(b, h);
+  gainMarks(b, h, 9, "test");
+  ok("庇护 gained in Hannya's own turn: this turn + 1", h.statuses.find((s: any) => s.def.id === HANNYA_SHELTER_ID)?.remaining === 2);
+  await actionEnd(b, h);
+}
+
+sec("[4d] 御怨般若: 仇恨蔓延 can be resisted; marks survive defeat; two copies keep separate fields");
+{
+  const { b, find, enemies } = await match([unit(331, 16000)], 36, true, RED().map(u => ({ ...u, stats: { ...u.stats, efr: 900 } })));
+  const h = find(331), foes = enemies();
+  gainMarks(b, h, 3, "test");
+  await sk(h, "331_02").execute(b, h, foes[0]);
+  await closeAll(b, h, foes[0]);
+  ok("900% effect RES: resisted by most", foes.filter((v: any) => v.hasStatus(HATRED_ID)).length <= 2 && (b.trace as any[]).some(t => t.t === "STATUS_RESIST" && t.status === HATRED_ID));
+
+  const dead = await match([unit(331, 16000), unit(201, 20000)], 47);
+  const hd = dead.find(331), killer = dead.enemies()[0];
+  gainMarks(dead.b, hd, 3, "test");
+  await sk(hd, "331_02").execute(dead.b, hd, killer);
+  hd.hp = 1; await dead.b.damage(killer, hd, 1e9, DamageType.NORMAL);
+  ok("Hannya defeated: field closed without 仇恨蔓延, the marks stay", !hd.alive && !fieldOpen(hd) && hatredMarks(hd) === 9
+    && !dead.enemies().some((v: any) => v.hasStatus(SEAL_ID) || v.hasStatus(HATRED_ID)), hatredMarks(hd) + " " + masksLeft(hd));
+  await dead.b.revive(hd, 1000);
+  dead.b.teams[1].orbs.orb = 0;
+  ok("…revived with 9 marks: 积重难返 is castable at once", selectSkillByAI(dead.b, hd, dead.enemies())?.ir?.id === "331_02");
+
+  const two = await match([unit(331, 16000), unit(201, 20000)], 46, true, [unit(331, 16000), unit(201, 20000)]);
+  const blue = two.find(331), red = two.find(331, 0);
+  gainMarks(two.b, blue, 3, "test");
+  await sk(blue, "331_02").execute(two.b, blue, red);
+  ok("one side's field leaves the other Hannya's marks and field alone", masksLeft(blue) === 9 && masksLeft(red) === 0 && hatredMarks(red) === 6);
 }
 
 sec("[5] 入内雀: 附身 先机 / lethal, 腐化 / 腐血, 雀啄, 协战");

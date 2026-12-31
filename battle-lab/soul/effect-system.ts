@@ -8,7 +8,7 @@ import { GameMath } from "../kernel/gamemath.ts";
 import { compileSoulEffect, type SoulEffectIR } from "./effects.ts";
 import type { SoulEffectRef } from "./stat-source.ts";
 import type { SoulDef } from "./loadout.ts";
-import { customSoulFor, CUSTOM_SOUL_NOTES } from "./custom-effects.ts";
+import { customSoulFor, CUSTOM_SOUL_NOTES, announceSoulProc } from "./custom-effects.ts";
 
 /** 触发时机 -> EventBus code */
 const TRIGGER_TO_EVENT: Record<string, string> = {
@@ -205,6 +205,7 @@ export function installSoulEffects(battle: any, refs: SoulEffectRef[], defs: Map
             // 叠层必须封顶：无刀取 每回合+15%、上限45% -> 最多 3 层，第 4 次起不再增加
             if (kind === "DAMAGE_RAMP" && stacks < maxStacks) {
               stacks++;
+              announceSoulProc(battle, owner, ref.name, key);
               // ★ 走 Modifier API：带来源、可审计、可按来源整批回收（a1-4 §7）
               // ★★ 第 43 轮修：这里原先是 dmgTakenB —— 那是**受击方**的字段，而且方向相反：
                 //   无刀取的文案是「永久提升15%的伤害」，写进受击字段的结果是
@@ -213,6 +214,7 @@ export function installSoulEffects(battle: any, refs: SoulEffectRef[], defs: Map
             }
             // ★ 火灵：开局 3 点鬼火。真改数值，不只是"登记过"。
             if (kind === "ORB_START") {
+              announceSoulProc(battle, owner, ref.name, key);
               const orbs = battle.teams[owner.teamId].orbs;
               const before = orbs.current;
               orbs.gain(params.orbs);
@@ -240,6 +242,7 @@ export function installSoulEffects(battle: any, refs: SoulEffectRef[], defs: Map
               const hit = battle.rng.testHit(params.chance);
               const orbs = battle.teams[owner.teamId].orbs;
               if (hit) {
+                announceSoulProc(battle, owner, ref.name, key);
                 const before = orbs.current;
                 orbs.gain(params.orbs);
               /** ★ 第 120 轮：御魂路径的鬼火获得也进总线（与技能路径同一个事件码） */
@@ -257,6 +260,7 @@ export function installSoulEffects(battle: any, refs: SoulEffectRef[], defs: Map
             }
             // ★ 蚌精：战斗开始时友方全体获得护盾（吸收生命上限 N%）
             if (kind === "SHIELD" && ir.trigger === "BATTLE_START") {
+              announceSoulProc(battle, owner, ref.name, key);
               for (const m of battle.teams[owner.teamId].aliveMembers()) {
                 const value = m.maxHp * params.ratio;
                 // ★ 同上：走内核唯一入口。id 由 addShield 生成（确定性），

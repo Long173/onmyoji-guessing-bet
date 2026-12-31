@@ -697,7 +697,13 @@ export function customSoulFor(name: string): Installer | null {
   const f = CUSTOM_SOULS[name];
   if (!f) return null;
   if (BETTING_ONLY_SOULS.has(name) && !bettingActive()) return null;
-  return f;
+  return c => f({ ...c, fired: key => { c.fired(key); announceSoulProc(c.battle, c.owner, c.name, key); } });
+}
+
+/** Betting only: queues EV.SOUL_PROC. `turn` is stamped now because the queue is delivered later. */
+export function announceSoulProc(battle: any, owner: any, soul: string, key: string): void {
+  if (!bettingActive()) return;
+  battle.queueEvent(EV.SOUL_PROC, { battle, owner, soul, key, turn: battle.startupDone ? battle.turn : 0 }, owner.id, owner.teamId);
 }
 
 /** What is deliberately approximated — surfaced in the install report. */

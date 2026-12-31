@@ -43,7 +43,7 @@ const hasCandy = (v: Entity, src: Entity): boolean => v.statuses.some(s => s.def
  */
 export async function redirectShare(battle: any, ctx: any, guard: Entity, part: number, skill: string): Promise<number> {
   const res = ctx?.result, src: Entity | undefined = ctx?.input?.source;
-  if (!res || !src || !guard.alive || !(res.final > 0) || res.canBeShared === false || isShareDamage(ctx)) return 0;
+  if (!res || !src || ctx.cancelled || !guard.alive || !(res.final > 0) || res.canBeShared === false || isShareDamage(ctx)) return 0;
   const moved = res.final * part;
   res.final -= moved;
   battle.trace.push({ t: "DAMAGE_SHARED", src: src.id, from: ctx.input.target?.id ?? null, to: guard.id, ratio: part, amount: Math.round(moved), skill });

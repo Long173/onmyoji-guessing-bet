@@ -8,7 +8,7 @@
 //   缠击 (320_01)            · 120% ATK (L4), 100% base chance 纠缠阻碍: damage dealt -15%, 2 bearer turns (L5).
 //   雪织 (320_02, 1 onibi)   · target not bound: 80% ATK, then 束缚 with 3 缠绕. One bound target at a time (a new one drops the
 //        old layers); no layer left = no longer bound. The bound target has -25 SPD and gets +1 layer at each of its turn
-//        ends. While bound, 40% of its effect hit, effect RES and crit are moved to Ittan-momen (L5).
+//        ends. While bound, 40 points of its effect hit, effect RES and crit are moved to Ittan-momen (L5).
 //        Target already bound: uses up every layer, 185% ATK +36% per layer (L4).
 //        Normal attack damage taken by Ittan-momen: -1 layer. Defeating the bound enemy: the stolen stats are kept for good.
 //   绯夜散华 (320_03, 3 onibi) · 45% x3 + 209% ATK (L4) on the target and on the bound target (once if they are the same), then
@@ -17,7 +17,7 @@
 //        else 绯夜散华 on an enemy without 缠绕; onibi short ⇒ 缠击 (an enemy below 20% HP, else one without 纠缠阻碍).
 // Readings (unverified — listed in the coverage note):
 //   · -25 SPD is flat, not per layer; 缠绕 has no layer cap and no duration; "回合结束时" = the bound target's own turn end.
-//   · The steal moves 40% OF the target's current value (engine rule for 偷取), measured when the bind lands.
+//   · The steal is 40 flat points of each stat, as for Kubinashi (user ruling 2026-12-31); an enemy with less counts as 0.
 //   · 缠绕 is contested by effect RES (3 layers at once); the +1 layers are not contested.
 //   · +36% per layer = percentage points of ATK (3 layers: 293%). The layers are gone before that hit.
 //   · -1 layer per normal-attack damage instance (counters and assists included), not sealed by passive suppression.
@@ -97,15 +97,13 @@ function addLayers(battle: any, owner: Entity, v: Entity, n: number, reason: str
 
 async function bind(battle: any, owner: Entity, v: Entity): Promise<void> {
   const stolen: Fixed[] = STOLEN_PROPS
-    .map(prop => ({ prop, value: Math.max(0, Number(v.prop(prop as any)) || 0) * ITTAN.steal, mode: "FIXED" as const }))
-    .filter(s => s.value > 0);
+    .map(prop => ({ prop, value: ITTAN.steal, mode: "FIXED" as const }));
   const taken: Fixed[] = stolen.map(s => ({ ...s, value: -s.value }));
   const old = boundBy(battle, owner);
   const landed = await applyContested(battle, owner, v, tangleDef(), null, PERSIST,
     [{ prop: "spd", value: ITTAN.bindSpd, mode: "FIXED" }, ...taken], { skill: BIND, ref: "3202_1", stacks: ITTAN.layers, cap: PERSIST });
   if (!landed) return;
   release(battle, owner, old, "NEW_TARGET");
-  if (!stolen.length) return;
   owner.addStatus(stolenDef(), owner.id, 1, PERSIST, stolen, 1);
   for (const s of stolen) battle.trace.push({ t: "STAT_STEAL", src: owner.id, dst: v.id, prop: s.prop, toTarget: s.value, toActor: s.value, skill: BIND });
 }
@@ -249,7 +247,7 @@ function install(battle: any, entities: Entity[]): Installed {
   }
   return units.map(o => ({
     entityId: o.id,
-    mechanic: "束缚 one enemy: 缠绕 (3 layers, +1 per own turn end, -1 per normal attack Ittan-momen takes), -25 SPD, 40% effect hit / RES / crit stolen, kept for good if she defeats it · 绯夜散华 also hits the bound enemy, 2 onibi back on a single target",
+    mechanic: "束缚 one enemy: 缠绕 (3 layers, +1 per own turn end, -1 per normal attack Ittan-momen takes), -25 SPD, 40 points of effect hit / RES / crit stolen, kept for good if she defeats it · 绯夜散华 also hits the bound enemy, 2 onibi back on a single target",
   }));
 }
 

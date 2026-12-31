@@ -114,7 +114,7 @@ export const DISPATCHED_EV_CODES = new Set([
   // ★ 第 91 轮：这两个码一直在被派发，只是此前**不在 EV 表里**，所以这张表也收不到它们
   //   （见 kernel/types.ts 的补登记说明）。漏了它们的后果是：
   //   若哪天有触发器映射到开局阶段，会被误判成"挂在没人派发的事件上"。
-  "SOUL_START", "PASSIVE_START", "DEATH_PREVENTION",
+  "SOUL_START", "PASSIVE_START", "DEATH_PREVENTION", "SOUL_PROC",
   // ★★★ 第 94 轮：IMMUNE 从「从未被派发」变成有派发点 —— 两处：
   //   compile/character.ts（状态施加被免疫挡下）与 kernel/damage.ts（伤害被免疫免除）。
   //   这张表由 tests/g42 双向盯着：少了会红、多了也会红。

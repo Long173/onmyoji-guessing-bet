@@ -10,7 +10,7 @@
 //   ② 42 个事件码里只有 17 个有派发点 ⇒ 一半以上的事件码是"只有声明"。
 //
 // ★★★ 第 119 轮（口径统一，别再用记的）：
-//   · 事件码 **45** 个，其中**有派发点 23** 个 —— 数字一律由 tools/event-audit.ts 现算；
+//   · 事件码 **46** 个，其中**有派发点 23** 个 —— 数字一律由 tools/event-audit.ts 现算；
 //   · 旧的本地判据（`includes("EV." + code + ",")`）**不是尺子**：它会命中 `ON_SKILL: EV.SKILL_END,`
 //     这种**映射**，于是把「声明了却从没派发」的 SKILL_END 算成有派发点（一个被藏住的死处理器）。
 //     现在 import 唯一口径，并新增两条断言：SKILL_END 真的有派发点 / 旧尺子确实会误判。
@@ -292,7 +292,7 @@ sec("[4] ★★★ 头条事实①：式神的被动技能**没有运行时**");
   console.log("    也就是说：**这 157 只式神上场时，它们的被动一次都不会触发** —— Fidelity 的 SKILL 层会把它数成「被动技能（引擎未建模其触发条件）」并如实报出。");
 }
 
-sec("[5] ★★★ 头条事实②：45 个事件码里 " + (evCodes.length - busCodes.length) + " 个只有声明、没有派发点（第 119 轮起按 tools/event-audit.ts 的**唯一口径**数）");
+sec("[5] ★★★ 头条事实②：46 个事件码里 " + (evCodes.length - busCodes.length) + " 个只有声明、没有派发点（第 119 轮起按 tools/event-audit.ts 的**唯一口径**数）");
 {
   const noSite = evCodes.filter(c => dispatched(c).length === 0);
   // ★★★ 第 91 轮新增护栏：**派发事件码一律走 EV.***，不许裸字符串。
@@ -313,7 +313,7 @@ sec("[5] ★★★ 头条事实②：45 个事件码里 " + (evCodes.length - bu
   //   但它们是裸字符串 `dispatch("SOUL_START", …)`，**不在 EV 表里** ——
   //   于是任何"按 EV 表枚举事件码"的扫描都看不见它们，这个账从一开始就是错的。
   //   补进表里之后，下面两条数字同时变了（18 → 20），这正是这道闸门该有的反应。
-  ok("★★ 声明了 45 个事件码（第 91 轮补登记 SOUL_START / PASSIVE_START / DEATH_PREVENTION）", evCodes.length === 45, String(evCodes.length));
+  ok("★★ 声明了 46 个事件码（第 91 轮补登记 SOUL_START / PASSIVE_START / DEATH_PREVENTION；SOUL_PROC = 御魂触发，仅下注模式派发）", evCodes.length === 46, String(evCodes.length));
   //   ★★★ 第 94 轮：21 → **22**。IMMUNE 从「声明了但从来没被派发」变成**真的有两个派发点**：
   //     · compile/character.ts —— 状态施加被「免疫控制/减益」挡下；
   //     · kernel/damage.ts —— 「免疫伤害」把这一击归零。
@@ -327,7 +327,7 @@ sec("[5] ★★★ 头条事实②：45 个事件码里 " + (evCodes.length - bu
   //     其中 8 个的运行期触发已由 tests/g76 用探针逐个证明（2 个如实记账，见该测试 §[6]）。
   //   ★★★ 第 122 轮：33 → **38**。状态与护盾的生产点接上事件队列（STATUS_ADD / SHIELD_CREATE /
   //     SHIELD_DAMAGE / SHIELD_BREAK），变形在 enterForm / returnForm 两处派发（TRANSFORM）。
-  ok("★★ 有派发点的 38 个（…第 120 轮事件队列接 10 个；**第 122 轮再接 5 个**。变了就来说明）", evCodes.length - noSite.length === 38,
+  ok("★★ 有派发点的 39 个（…第 120 轮事件队列接 10 个；**第 122 轮再接 5 个**。变了就来说明）", evCodes.length - noSite.length === 39,
     String(evCodes.length - noSite.length));
   /**
    * ★★★ 第 119 轮：SKILL_END 从「声明说有派发、事实没有」变成**真的有派发点**

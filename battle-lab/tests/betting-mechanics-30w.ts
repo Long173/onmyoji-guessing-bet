@@ -84,8 +84,8 @@ sec("[2] Snow Weave: bind, SPD, steal, layers");
   it.effects = it.effects.filter((e: any) => e.source !== "t30w");
   ok("80% ATK, 1 onibi", near(d, ATK * 0.8 * HALF, 1) && orbs(b, it) === 5, d + " / " + orbs(b, it));
   ok("3 layers, -25 SPD", M.layersOn(v, it) === 3 && near(v.prop("spd"), s0.spd - 25));
-  const moved = (p: "efh" | "efr" | "cri") => near(v.prop(p), s0[p] * 0.6) && near(it.prop(p), i0[p] + s0[p] * 0.4);
-  ok("40% of effect hit, RES and crit moved", moved("efh") && moved("efr") && moved("cri"), [v.prop("efh"), it.prop("efh"), v.prop("cri"), it.prop("cri")].join(" / "));
+  const moved = (p: "efh" | "efr" | "cri") => near(v.prop(p), Math.max(0, s0[p] - 0.4)) && near(it.prop(p), i0[p] + 0.4);
+  ok("40 points of effect hit, RES and crit moved", moved("efh") && moved("efr") && moved("cri"), [v.prop("efh"), it.prop("efh"), v.prop("cri"), it.prop("cri")].join(" / "));
   ok("other enemies untouched", near(w.prop("efh"), s0.efh));
   setOrbs(b, it, 0);
   await b.runTurn(it, "NORMAL");
@@ -98,7 +98,7 @@ sec("[2] Snow Weave: bind, SPD, steal, layers");
   await cast(c.b, c.it, "320_02", c.foes[0]);
   await cast(c.b, c.it, "320_02", c.foes[1]);
   ok("new target: old bind dropped, stats returned", M.layersOn(c.foes[0], c.it) === 0 && M.layersOn(c.foes[1], c.it) === 3
-    && near(c.foes[0].prop("efh"), 0.2) && near(c.foes[0].prop("spd"), 50) && near(c.it.prop("efh"), 10 + 0.08), String(c.it.prop("efh")));
+    && near(c.foes[0].prop("efh"), 0.2) && near(c.foes[0].prop("spd"), 50) && near(c.it.prop("efh"), 10 + 0.4), String(c.it.prop("efh")));
   c.foes[1].dispel(M.TANGLE_ID);
   await c.b.runTurn(c.foes[2], "NORMAL");
   ok("dispelled: steal ends on both sides", near(c.foes[1].prop("efh"), 0.2) && near(c.it.prop("efh"), 10));
@@ -139,12 +139,12 @@ sec("[5] Defeats");
   const v = foes[0];
   await cast(b, it, "320_02", v);
   await kill(b, it, v);
-  ok("own kill: stolen stats kept, bind over", near(it.prop("efh"), 10.08) && M.boundBy(b, it) === null && !it.hasStatus(M.STOLEN_ID));
+  ok("own kill: stolen stats kept, bind over", near(it.prop("efh"), 10.4) && M.boundBy(b, it) === null && !it.hasStatus(M.STOLEN_ID));
   await b.revive(v, 1000);
-  ok("revived enemy stays without them, SPD back", near(v.prop("efh"), 0.12) && near(v.prop("spd"), 50));
+  ok("revived enemy stays without them, SPD back", near(v.prop("efh"), 0) && near(v.prop("spd"), 50));
   await cast(b, it, "320_02", foes[1]);
   await kill(b, it, foes[1]);
-  ok("second kill adds up", near(it.prop("efh"), 10.16), String(it.prop("efh")));
+  ok("second kill adds up", near(it.prop("efh"), 10.8), String(it.prop("efh")));
   const o = await match(RED(), FOES());
   await cast(o.b, o.it, "320_02", o.foes[0]);
   await kill(o.b, o.b.teams[0].members[1], o.foes[0]);
@@ -159,6 +159,7 @@ sec("[6] Crimson Night Bloom");
 {
   const { b, it, foes } = await match(RED(), FOES());
   const [v, w, u] = foes;
+  it.effects.push({ prop: "cri", value: -9, mode: "FIXED", source: "t30w" });   // the stolen crit must not show in the numbers
   const full = ATK * 3.44 * HALF;
   const d = await loss(v, () => cast(b, it, "320_03", v, 6));
   ok("nobody bound: 344% on one target, 2 onibi back", near(d, full, 1) && orbs(b, it) === 5, d + " / " + orbs(b, it));
@@ -173,7 +174,7 @@ sec("[6] Crimson Night Bloom");
   ok("onibi short: one normal attack, no refund, no layer", near(df, ATK * 1.2 * HALF, 1) && orbs(b, it) === 1 && M.layersOn(v, it) === 5, String(df));
   v.hp = 100;
   await cast(b, it, "320_03", w, 6);
-  ok("bound enemy defeated by the second target hits: stats kept", !v.alive && near(it.prop("efh"), 10.08));
+  ok("bound enemy defeated by the second target hits: stats kept", !v.alive && near(it.prop("efh"), 10.4));
 }
 
 sec("[7] AI");
