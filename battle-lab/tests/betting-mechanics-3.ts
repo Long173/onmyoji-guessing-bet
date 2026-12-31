@@ -236,7 +236,7 @@ sec("[5] AI: 犬神 always 心剑乱舞 when affordable; 虫师 70% rule; 赤影
   ok("赤影妖刀姬: 2 onibi ⇒ 炎刃", selectSkillByAI(b, yh, foes)?.ir?.id === "328_01");
   ok("all full HP ⇒ lineup order (first enemy)", sk(yh, "328_03").pickTarget(b, yh, foes)?.id === foes[0].id);
   foes[3].hp = foes[3].maxHp * 0.4; foes[1].hp = foes[1].maxHp * 0.5;
-  ok("赤影一瞬 targets the lowest HP ratio", sk(yh, "328_03").pickTarget(b, yh, foes)?.id === foes[3].id);
+  ok("赤影一瞬 targets the lowest HP ratio (user ruling)", sk(yh, "328_03").pickTarget(b, yh, foes)?.id === foes[3].id);
   ok("炎刃 too", sk(yh, "328_01").pickTarget(b, yh, foes)?.id === foes[3].id);
 }
 

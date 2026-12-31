@@ -199,7 +199,7 @@ sec("[6] AI (KB rows)");
 
 sec("[7] Full battle");
 {
-  const { b, k } = await match([unit(324, 20000, { atk: 4000, spd: 130 }), unit(203, 20000), unit(202, 20000)], [unit(203, 60000, { atk: 4000 }), unit(205, 60000), unit(202, 60000, { atk: 4000 })], 3, false);
+  const { b, k } = await match([unit(324, 20000, { atk: 4000, spd: 130 }), unit(203, 20000), unit(215, 20000)], [unit(203, 60000, { atk: 4000 }), unit(205, 60000), unit(215, 60000, { atk: 4000 })], 3, false);
   await b.run();
   const dec = b.trace.filter((x: any) => x.t === "AI_DECISION" && x.actor === k.id);
   ok("battle finishes", b.winner !== undefined && b.winner !== null, String(b.winner));

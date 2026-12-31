@@ -1,4 +1,4 @@
-// compile/betting-ai-rules.ts — AI rules confirmed in game for 犬神 220 / 虫师 306 / 赤影妖刀姬 328, and
+// compile/betting-ai-rules.ts — AI rules of 犬神 220 / 虫师 306 (confirmed in game) and 赤影妖刀姬 328, and
 // 虫师's 虫之护 at max level. MAX mode only (callers check bettingActive / bettingMechanicsActive).
 //
 // Sources: matches/observed-behaviour.json (overrides data/kb/ai.json), data/kb/shikigami.json 306_03 / 328_*.
@@ -7,10 +7,9 @@
 //                  can be paid; otherwise 虫之舞. 虫之舞 keeps the wiki target rule (below 50% HP first).
 //                  The wiki row "友方单位血量大于70%时 → 普攻" never compiled (condUnresolved) — the rule here
 //                  replaces both rows.
-//   赤影妖刀姬 328 · 赤影一瞬 whenever the cost can be paid, otherwise 炎刃. Both target the enemy with the lowest
-//                  HP ratio ("均满血时，根据站位选择目标": ties go to the lineup order). The wiki rule had no
-//                  compiled selector, so the engine picked the first enemy. NOTE: the user-confirmed rule was
-//                  written for "Yoto Hime, Scarlet Nightedge", which is the UR 593 (see betting-yoto.ts), not 328.
+//   赤影妖刀姬 328 · 赤影一瞬 whenever the cost can be paid, otherwise 炎刃. Targets: see betting-crimson-yoto328.ts.
+//                  NOTE: the user-confirmed rule was written for "Yoto Hime, Scarlet Nightedge", which is the
+//                  UR 593 (see betting-yoto.ts), not 328.
 //   妖刀姬·绯夜猎刃 593 · 午夜猎歌 whenever affordable (user-confirmed); else 霞光小调 when no Bounty exists (KB AI
 //                  row "敌方目标未存在悬赏时 → 2技能"); else 锋芒前奏. Targets from the KB rows (see aiRuleTarget).
 //   虫之护 306_03 · L2: dispel up to 4 allies, 1 debuff or control effect each (controls first, then the
@@ -62,7 +61,7 @@ export function aiRuleSkill(battle: any, self: Entity, costOf: (sk: any) => numb
 }
 
 /**
- * Target override (MAX only): 328_01 / 328_03 → lowest HP ratio, ties by lineup order.
+ * Target override (MAX only):
  * 593_03 午夜猎歌 → highest HP ratio (ties: higher HP); 593_02 霞光小调 → lowest HP ratio (KB 593 target rows).
  */
 export function aiRuleTarget(self: Entity, x: any, cands: Entity[]): { target: Entity; rule: string } | null {
@@ -84,9 +83,7 @@ export function aiRuleTarget(self: Entity, x: any, cands: Entity[]): { target: E
     recordTwilightTarget(self, target);
     return { target, rule: "妖刀姬·绯夜猎刃: 霞光小调优先选择血量低的敌方单位 (KB, 存疑)" };
   }
-  if (x?.id !== "328_01" && x?.id !== "328_03") return null;
-  const target = cands.reduce((a, b) => (hpRatio(b) < hpRatio(a) ? b : a), cands[0]);
-  return { target, rule: "赤影妖刀姬: 优先选择敌方生命比例低的单位（均满血时按站位）" };
+  return null;
 }
 
 /** IR patch for 306_03 (applied with BETTING_IR_PATCHES): dispel and heal are run by mushishiWard. */

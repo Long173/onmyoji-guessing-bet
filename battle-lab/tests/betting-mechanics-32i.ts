@@ -21,8 +21,8 @@ setSkillLevelMode("MAX");
 const unit = (shikigamiId: number, hp: number, extra: any = {}) => ({
   name: "u" + shikigamiId, shikigamiId, stats: { atk: 3000, hp, def: 400, spd: 100, cri: 0, crid: 150, efh: 0, efr: 0, ...extra }, soulIds: [] as number[],
 });
-const RED = (extra: any = {}) => [unit(234, 40000, extra), unit(202, 40000), unit(203, 40000)];
-const BLUE = () => [unit(203, 400000), unit(205, 400000), unit(202, 400000)];
+const RED = (extra: any = {}) => [unit(234, 40000, extra), unit(200, 40000), unit(203, 40000)];
+const BLUE = () => [unit(203, 400000), unit(205, 400000), unit(200, 400000)];
 async function match(red: any[] = RED(), blue: any[] = BLUE(), seed = 1, startup = true) {
   const A = await assembleGuessingMatch({ _meta: { title: "t32i" }, red, blue } as any, { seed, traceLevel: "FULL" });
   const b: any = A.battle;
@@ -201,7 +201,7 @@ sec("[7] AI + full battle");
   setOrbs(b, s, 3); ok("no link, 3 onibi => Trickle", pick() === "234_03");
   setOrbs(b, s, 2); ok("no link, 2 onibi => basic", pick() === "234_01");
   await link(m); ok("linked => basic", pick() === "234_01");
-  const f = await match([unit(234, 40000, { spd: 130 }), unit(202, 40000), unit(203, 40000)], [unit(203, 40000), unit(205, 40000), unit(202, 40000)], 3, false);
+  const f = await match([unit(234, 40000, { spd: 130 }), unit(200, 40000), unit(203, 40000)], [unit(203, 40000), unit(205, 40000), unit(200, 40000)], 3, false);
   await f.b.run();
   const tr = f.b.trace as any[];
   ok("battle finishes", f.b.winner !== undefined && f.b.winner !== null, String(f.b.winner));

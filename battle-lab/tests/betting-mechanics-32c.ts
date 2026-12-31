@@ -23,9 +23,9 @@ const unit = (shikigamiId: number, hp: number, extra: any = {}) => ({
   stats: { atk: 3000, hp, def: 400, spd: 100, cri: 0, crid: 150, efh: 0, efr: 0, ...extra }, soulIds: [] as number[],
 });
 const weak = (id: number, hp: number, extra: any = {}) => unit(id, hp, { atk: 1, spd: 50, ...extra });
-// Red: 586, 202 Kitsune (not fire), 205 Zashiki Warashi (fire). Blue: 203, 202, 215 (none fire).
-const RED = (extra: any = {}) => [unit(586, 60000, extra), unit(202, 60000), unit(205, 60000)];
-const BLUE = () => [weak(203, 900000), weak(202, 900000), weak(215, 900000)];
+// Red: 586, 216 Kodokushi (not fire), 205 Zashiki Warashi (fire). Blue: 203, 216, 215 (none fire).
+const RED = (extra: any = {}) => [unit(586, 60000, extra), unit(216, 60000), unit(205, 60000)];
+const BLUE = () => [weak(203, 900000), weak(216, 900000), weak(215, 900000)];
 async function match(red: any[] = RED(), blue: any[] = BLUE(), startup = true, seed = 1) {
   const A = await assembleGuessingMatch({ _meta: { title: "t32c" }, red, blue } as any, { seed, traceLevel: "FULL" });
   const b: any = A.battle;
@@ -59,7 +59,7 @@ sec("[0] Wiring");
   const n = (b.bus as any).handlers.length;
   ok("installed once, idempotent", installed.length === 1 && M.KIT.install!(b, b.allEntities()).length === 1 && (b.bus as any).handlers.length === n);
   ok("IR patched", sk(f, "586_01").ir.damage[0].base === "def" && sk(f, "586_03").ir.heal.length === 0);
-  ok("fire roster: 29 units, 379 / 202 not in it", M.FIRE_SHIKIGAMI.size === 29 && !M.FIRE_SHIKIGAMI.has(379) && !M.FIRE_SHIKIGAMI.has(202));
+  ok("fire roster: 29 units, 379 / 216 not in it", M.FIRE_SHIKIGAMI.size === 29 && !M.FIRE_SHIKIGAMI.has(379) && !M.FIRE_SHIKIGAMI.has(216));
 }
 
 sec("[1] 先机 + realm");
@@ -67,13 +67,13 @@ sec("[1] 先机 + realm");
   const { b, f, foes, allies } = await match();
   ok("battle start: realm up, 3 Scorch on every enemy, free", M.realmOwner(b, 0) === f && foes.every(e => scorch(e) === 3) && allies.every(e => scorch(e) === 0));
   await cast(b, foes[0], "203_01", f, "NORMAL");
-  await cast(b, allies[1], "202_01", foes[0], "NORMAL");
+  await cast(b, allies[1], "216_01", foes[0], "NORMAL");
   ok("own action: +1 Scorch on both sides", scorch(foes[0]) === 4 && scorch(allies[1]) === 1, scorch(foes[0]) + "," + scorch(allies[1]));
-  await cast(b, allies[1], "202_01", foes[0]);
+  await cast(b, allies[1], "216_01", foes[0]);
   ok("pseudo turn: no Scorch", scorch(allies[1]) === 1);
   for (let i = 0; i < 4; i++) await cast(b, foes[0], "203_01", f, "NORMAL");
   ok("Scorch cap 5", scorch(foes[0]) === 5);
-  ok("onibi: fire ally -1, others full, basic 0", bettingCostOf(b, f, sk(f, "586_03")) === 1 && M.KIT.cost!(b, allies[1], sk(allies[1], "202_03"), 3) === 3 && M.KIT.cost!(b, allies[2], {}, 3) === 2 && bettingCostOf(b, f, sk(f, "586_01")) === 0);
+  ok("onibi: fire ally -1, others full, basic 0", bettingCostOf(b, f, sk(f, "586_03")) === 1 && M.KIT.cost!(b, allies[1], sk(allies[1], "216_03"), 3) === 3 && M.KIT.cost!(b, allies[2], {}, 3) === 2 && bettingCostOf(b, f, sk(f, "586_01")) === 0);
   await cast(b, f, "586_01", foes[0], "NORMAL");
   await cast(b, f, "586_01", foes[0], "NORMAL");
   ok("still up in his 2nd turn", M.realmOwner(b, 0) === f);
@@ -102,7 +102,7 @@ sec("[2] Basic, Scorch, hit cap");
   M.addScorch(b, f, foes[0], 2, "test");
   d = dmg(await cast(b, f, "586_01", foes[0]), f.id, foes[0].id);
   ok("fire attack: x1.16, then 300% DEF, -1 stack", d.length === 2 && near(d[0], base * 1.16) && near(d[1], f.prop("def") * 3 * red(foes[0])) && scorch(foes[0]) === 1, String(d));
-  let tr = await cast(b, allies[1], "202_01", foes[0]);
+  let tr = await cast(b, allies[1], "216_01", foes[0]);
   ok("non-fire attack: nothing", scorch(foes[0]) === 1 && dmg(tr, f.id, foes[0].id).length === 0);
   tr = await cast(b, allies[2], "205_01", foes[0]);
   ok("other fire ally triggers it, his DEF used", scorch(foes[0]) === 0 && near(dmg(tr, f.id, foes[0].id)[0] ?? 0, f.prop("def") * 3 * red(foes[0])));
@@ -110,7 +110,7 @@ sec("[2] Basic, Scorch, hit cap");
   d = dmg(await cast(b, f, "586_01", foes[0]), f.id, foes[0].id);
   ok("single damage capped at 20 x initial ATK", near(d[0], 200), String(d));
   // Scorch on his own side, hit by an enemy fire unit without an enemy 586
-  const r = await match(RED(), [weak(205, 900000), weak(203, 900000), weak(202, 900000)]);
+  const r = await match(RED(), [weak(205, 900000), weak(203, 900000), weak(216, 900000)]);
   M.addScorch(r.b, r.f, r.allies[1], 2, "test");
   tr = await cast(r.b, r.foes[0], "205_01", r.allies[1]);
   ok("no enemy 586: stack used, no extra damage", scorch(r.allies[1]) === 1 && tr.filter(t => t.t === "DAMAGE").length === 1);
@@ -130,7 +130,7 @@ sec("[3] Spells in the realm");
   const rows = t1.filter(t => t.t === "DAMAGE" && t.src === k.id);
   ok("later hits +25% too, never twice", rows.every(t => near(t.breakdown.final, t.breakdown.raw * t.breakdown.defense.multiplier * 1.25)), String(rows.length));
   ok("buff 1 turn (pseudo turn), non-fire: no Core", st(k, M.SPELL_ID)?.remaining === 1 && near(k.prop("dmgDealtB"), 0.25) && cores(f) === 0);
-  await cast(b, k, "202_01", foes[0], "NORMAL");
+  await cast(b, k, "216_01", foes[0], "NORMAL");
   ok("gone after its own turn", !st(k, M.SPELL_ID));
   setOrbs(b, k, 0);
   await cast(b, k, atkSkill.ir.id, foes[0]);
@@ -216,7 +216,7 @@ sec("[6] AI");
 
 sec("[7] Full battle, both sides carry him");
 {
-  const { b } = await match([unit(586, 30000, { spd: 130 }), unit(205, 30000), unit(202, 30000)], [unit(586, 30000, { spd: 120 }), unit(203, 30000), unit(202, 30000)], false, 3);
+  const { b } = await match([unit(586, 30000, { spd: 130 }), unit(205, 30000), unit(216, 30000)], [unit(586, 30000, { spd: 120 }), unit(203, 30000), unit(216, 30000)], false, 3);
   await b.run();
   const tr = b.trace as any[];
   ok("battle finishes", b.winner !== undefined && b.winner !== null, String(b.winner));

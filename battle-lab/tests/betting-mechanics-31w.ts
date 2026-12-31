@@ -33,8 +33,8 @@ async function match(red: any[], blue: any[], seed = 1, startup = true) {
   const allies = b.teams[0].members as any[];
   return { b, h: allies.find((e: any) => M.isHimiko(e)), installed, allies, foes: b.teams[1].members as any[] };
 }
-const RED = (o: any = {}, a: any = {}) => [unit(583, 40000, { atk: 2000, ...o }), unit(202, 40000, { atk: 5000, ...a }), unit(203, 40000)];
-const BLUE = () => [unit(203, 300000, { atk: 1 }), unit(205, 400000, { atk: 1 }), unit(202, 200000, { atk: 1 })];
+const RED = (o: any = {}, a: any = {}) => [unit(583, 40000, { atk: 2000, ...o }), unit(200, 40000, { atk: 5000, ...a }), unit(203, 40000)];
+const BLUE = () => [unit(203, 300000, { atk: 1 }), unit(205, 400000, { atk: 1 }), unit(200, 200000, { atk: 1 })];
 const sk = (e: any, id: string) => e.skills.find((s: any) => s.ir?.id === id);
 const setOrbs = (b: any, e: any, n: number) => { drainOrbs(b, e, e.teamId, 99, "test"); if (n > 0) gainOrbs(b, e, e.teamId, n, "test"); };
 const cast = async (b: any, e: any, id: string, target: any) => { const n = b.trace.length; await b.runPseudoTurn(e, "PSEUDO_TURN", { skill: sk(e, id), target }); await b.drainEvents(); return b.trace.slice(n) as any[]; };
@@ -197,7 +197,7 @@ sec("[6] AI");
 
 sec("[7] Full battle");
 {
-  const { b, h } = await match(RED({ spd: 118 }), [unit(203, 60000), unit(205, 60000), unit(202, 60000)], 3, false);
+  const { b, h } = await match(RED({ spd: 118 }), [unit(203, 60000), unit(205, 60000), unit(200, 60000)], 3, false);
   await b.run();
   const tr = b.trace as any[];
   ok("battle finishes", b.winner === 0 || b.winner === 1, String(b.winner));
@@ -210,7 +210,7 @@ sec("[7] Full battle");
 
 sec("[8] With Odokuro: his own time rift gets the bonus");
 {
-  const { b, allies, foes } = await match([unit(583, 40000), unit(585, 40000, { atk: 2000 }), unit(202, 40000, { atk: 5000 })], BLUE());
+  const { b, allies, foes } = await match([unit(583, 40000), unit(585, 40000, { atk: 2000 }), unit(200, 40000, { atk: 5000 })], BLUE());
   clearRadiance(allies);
   const o = allies[1];
   let bonus = 0;

@@ -24,9 +24,9 @@ const unit = (shikigamiId: number, hp: number, extra: any = {}) => ({
   stats: { atk: 3000, hp, def: 400, spd: 100, cri: 0, crid: 150, efh: 0, efr: 0, ...extra },
   soulIds: [] as number[],
 });
-// Plain foes: 203 Chochin Obake, 205 Zashiki Warashi, 202 Kitsune.
-const FOES = (extra: any = {}) => [203, 205, 202].map((id, i) => unit(id, 900000 - i * 100000, { atk: 1000, spd: 50, ...extra }));
-const RED = (extra: any = {}) => [unit(255, 40000, { efh: 10000, ...extra }), unit(202, 30000)];
+// Plain foes: 203 Chochin Obake, 205 Zashiki Warashi, 200 Momo.
+const FOES = (extra: any = {}) => [203, 205, 200].map((id, i) => unit(id, 900000 - i * 100000, { atk: 1000, spd: 50, ...extra }));
+const RED = (extra: any = {}) => [unit(255, 40000, { efh: 10000, ...extra }), unit(200, 30000)];
 async function match(red: any[], blue: any[], seed = 1, startup = true) {
   const A = await assembleGuessingMatch({ _meta: { title: "t30p" }, red, blue } as any, { seed, traceLevel: "FULL" });
   const b: any = A.battle;
@@ -193,7 +193,7 @@ sec("[4] AI target");
 
 sec("[5] Full battle");
 {
-  const { b, m } = await match([unit(255, 40000, { spd: 130, efh: 100 }), unit(202, 40000)], [unit(203, 25000), unit(205, 25000), unit(202, 25000)], 3, false);
+  const { b, m } = await match([unit(255, 40000, { spd: 130, efh: 100 }), unit(200, 40000)], [unit(203, 25000), unit(205, 25000), unit(200, 25000)], 3, false);
   await b.run();
   const tr = b.trace as any[];
   ok("battle finishes", b.winner !== undefined && b.winner !== null, String(b.winner));

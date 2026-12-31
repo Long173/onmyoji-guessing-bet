@@ -42,9 +42,9 @@ const turn = (b: any, e: any, id: string, target: any) => cast(b, e, id, target,
 const near = (a: number, b: number, eps = 1e-3) => Math.abs(a - b) < eps;
 const st = (e: any, id: string) => e.statuses.find((s: any) => s.def.id === id);
 const mul = (def: number) => 300 / (300 + Math.max(0, def));
-// Ally 202 (Kitsune) has the highest ATK: the opening Ruin goes to it. Foes: plain units, DEF 400.
-const RED = (extra: any = {}) => [unit(557, 60000, extra), unit(202, 40000, { atk: 5000 }), unit(203, 40000)];
-const FOES = (extra: any = {}) => [weak(203, 900000, extra), weak(205, 800000, extra), weak(202, 700000, extra)];
+// Ally 200 (Momo) has the highest ATK: the opening Ruin goes to it. Foes: plain units, DEF 400.
+const RED = (extra: any = {}) => [unit(557, 60000, extra), unit(200, 40000, { atk: 5000 }), unit(203, 40000)];
+const FOES = (extra: any = {}) => [weak(203, 900000, extra), weak(205, 800000, extra), weak(200, 700000, extra)];
 /** Damage of one hit of `src` on `dst` through the kernel (no skill scope). */
 const hit = async (b: any, src: any, dst: any, type = "NORMAL") => { const h = dst.hp; await b.damage(src, dst, 1000, type); return h - dst.hp; };
 
@@ -74,12 +74,12 @@ sec("[1] Opening Ruin, levels, DEF ignore");
   ok("Izanami's attack uses it", near(await hit(b, z, foes[0]), 1000 * mul(300)));
   ok("Izanami's indirect damage does not", near(await hit(b, z, foes[0], "INDIRECT"), 1000 * mul(400)));
   ok("other ally does not", near(await hit(b, c, foes[0]), 1000 * mul(400)));
-  await turn(b, a, "202_01", foes[0]);
+  await turn(b, a, "200_01", foes[0]);
   ok("own turn start: level 1, DEF 300, ignore 140", M.ruinLevel(a) === 1 && a.prop("def") === 300 && M.ruinIgnoreOf(a) === 140);
   ok("bearer hit ignores 140 DEF", near(await hit(b, a, foes[0]), 1000 * mul(260)));
-  await cast(b, a, "202_01", foes[0]);
+  await cast(b, a, "200_01", foes[0]);
   ok("counter (pseudo turn) does not raise it", M.ruinLevel(a) === 1);
-  for (let i = 0; i < 6; i++) await turn(b, a, "202_01", foes[0]);
+  for (let i = 0; i < 6; i++) await turn(b, a, "200_01", foes[0]);
   ok("level capped at 5: DEF 0, ignore 300, Ruin still there", M.ruinLevel(a) === 5 && a.prop("def") === 0 && M.ruinIgnoreOf(a) === 300);
   ok("Izanami uses the current level", near(await hit(b, z, foes[0]), 1000 * mul(100)));
   a.expireStatus(st(a, M.RUIN_ID));
@@ -92,7 +92,7 @@ sec("[2] Kiss of the Divine: move, recast, onibi-short");
   const [, a, c] = allies;
   setOrbs(b, z, 8);
   const hp0 = a.hp;
-  await turn(b, a, "202_01", foes[0]);
+  await turn(b, a, "200_01", foes[0]);
   await cast(b, z, "557_02", a);
   ok("recast on the bearer: -50% max HP, level kept, 2 onibi", near(hp0 - a.hp, a.maxHp / 2) && M.ruinLevel(a) === 1 && b.teams[0].orbs.current === 6);
   await cast(b, z, "557_02", a);
@@ -101,8 +101,8 @@ sec("[2] Kiss of the Divine: move, recast, onibi-short");
   ok("first left at 1 HP: SPD x1.5, Crit DMG +50%, 2 bearer turns", near(a.prop("spd"), 150) && near(a.prop("crid"), 2) && brink?.remaining === 2);
   await cast(b, z, "557_02", c);
   ok("cast on another ally moves Ruin", !st(a, M.RUIN_ID) && !!st(c, M.RUIN_ID) && a.prop("def") === 400);
-  await turn(b, a, "202_01", foes[0]);
-  await turn(b, a, "202_01", foes[0]);
+  await turn(b, a, "200_01", foes[0]);
+  await turn(b, a, "200_01", foes[0]);
   ok("1-HP buff ends after 2 bearer turns", !st(a, M.BRINK_ID) && near(a.prop("spd"), 100));
   a.hp = 5000;
   b.lose(a, 4999); await b.drainEvents();
@@ -119,9 +119,9 @@ sec("[3] 1-HP guard");
   const kill = (dst: any) => b.damage(foes[0], dst, 1e7, "NORMAL");
   await kill(a);
   ok("lethal hit leaves the bearer at 1 HP with the buff", a.alive && a.hp === 1 && !!st(a, M.BRINK_ID));
-  for (let i = 0; i < 2; i++) { await turn(b, a, "202_01", foes[0]); await kill(a); }
+  for (let i = 0; i < 2; i++) { await turn(b, a, "200_01", foes[0]); await kill(a); }
   ok("saved again after each of its turn starts (level-ups keep the count)", a.alive && M.ruinLevel(a) === 2);
-  await turn(b, a, "202_01", foes[0]);
+  await turn(b, a, "200_01", foes[0]);
   await kill(a);
   ok("4th lethal hit kills", !a.alive);
   await kill(c);
@@ -237,8 +237,8 @@ sec("[6] AI");
 
 sec("[7] Full battle");
 {
-  const { b, z } = await match([unit(557, 60000, { spd: 130, efh: 100 }), unit(202, 60000, { atk: 5000 }), unit(203, 60000)],
-    [unit(203, 90000), unit(205, 90000), unit(202, 90000)], 3, false);
+  const { b, z } = await match([unit(557, 60000, { spd: 130, efh: 100 }), unit(200, 60000, { atk: 5000 }), unit(203, 60000)],
+    [unit(203, 90000), unit(205, 90000), unit(200, 90000)], 3, false);
   await b.run();
   const tr = b.trace as any[];
   const chosen = new Set(tr.filter(t => t.t === "AI_DECISION" && t.actor === z.id).map(t => t.chosen));

@@ -23,8 +23,8 @@ const unit = (shikigamiId: number, hp: number, extra: any = {}) => ({
   stats: { atk: 3000, hp, def: 400, spd: 100, cri: 0, crid: 150, efh: 0, efr: 0, ...extra },
   soulIds: [] as number[],
 });
-const RED = (extra: any = {}) => [unit(291, 40000, { efh: 10000, ...extra }), unit(202, 40000), unit(203, 40000)];
-const FOES = (extra: any = {}) => [unit(203, 900000, extra), unit(205, 800000, extra), unit(202, 700000, extra)];
+const RED = (extra: any = {}) => [unit(291, 40000, { efh: 10000, ...extra }), unit(200, 40000), unit(203, 40000)];
+const FOES = (extra: any = {}) => [unit(203, 900000, extra), unit(205, 800000, extra), unit(200, 700000, extra)];
 async function match(red: any[] = RED(), blue: any[] = FOES(), seed = 1, startup = true) {
   const A = await assembleGuessingMatch({ _meta: { title: "t31a" }, red, blue } as any, { seed, traceLevel: "FULL" });
   const b: any = A.battle;
@@ -216,8 +216,8 @@ sec("[5] AI");
 
 sec("[6] Full battle");
 {
-  const { b, s } = await match([unit(291, 20000, { spd: 130, efh: 100 }), unit(202, 15000, { atk: 5000 }), unit(203, 15000)],
-    [unit(203, 20000, { atk: 5000 }), unit(205, 20000), unit(202, 20000, { atk: 5000 })], 3, false);
+  const { b, s } = await match([unit(291, 20000, { spd: 130, efh: 100 }), unit(200, 15000, { atk: 5000 }), unit(203, 15000)],
+    [unit(203, 20000, { atk: 5000 }), unit(205, 20000), unit(200, 20000, { atk: 5000 })], 3, false);
   await b.run();
   const dec = b.trace.filter((x: any) => x.t === "AI_DECISION" && x.actor === s.id).map((x: any) => x.chosen);
   ok("battle finishes", b.winner !== undefined && b.winner !== null, String(b.winner));

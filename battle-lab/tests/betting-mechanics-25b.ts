@@ -267,13 +267,13 @@ sec("[8] KB AI: shield missing ⇒ Bubble Shield; all shielded ⇒ Bubble Prison
 sec("[9] Full battle");
 {
   // The KB rule casts the prison only when every ally is shielded and 3+ onibi are left: rare and seed-dependent.
-  // Use the first seed (1..8) whose battle has one (the pseudo-turn tick fix moved it off the old pinned seed 3).
-  const prisonCast = (bb: any, kk: any) => (bb.trace as any[]).some((t: any) => t.t === "SKILL_CAST" && t.actor === kk.id && t.skill === "泡泡之牢");
+  // Use the first seed (1..12) whose prison lasts until the turn end (an ally's counterattack can break the cage first).
+  const prisonHit = (bb: any, kk: any) => (bb.trace as any[]).some((t: any) => t.t === "PASSIVE_PROC" && t.actor === kk.id && t.skill === "泡泡之牢·L2");
   let found: any = null;
-  for (let seed = 1; seed <= 8 && !found; seed++) {
-    const m = await match([unit(206, 30000, { spd: 130 }), unit(220, 30000)], [unit(220, 30000, { atk: 600 }), unit(306, 30000, { atk: 600 }), unit(328, 30000, { atk: 600 })], seed, false);
+  for (let seed = 1; seed <= 12 && !found; seed++) {
+    const m = await match([unit(206, 30000, { spd: 130 }), unit(220, 30000)], [unit(220, 30000, { atk: 600 }), unit(306, 30000, { atk: 600 }), unit(205, 30000, { atk: 600 })], seed, false);
     await m.b.run();
-    if (prisonCast(m.b, m.k) || seed === 8) found = { ...m, seed };
+    if (prisonHit(m.b, m.k) || seed === 12) found = { ...m, seed };
   }
   const { b, k } = found;
   const tr = b.trace as any[];

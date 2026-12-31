@@ -20,8 +20,8 @@ const near = (a: number, b: number, eps = 1e-3) => Math.abs(a - b) < eps;
 const unit = (shikigamiId: number, hp: number, extra: any = {}) => ({
   name: "u" + shikigamiId, shikigamiId, stats: { atk: 3000, hp, def: 400, spd: 100, cri: 0, crid: 150, efh: 0, efr: 0, ...extra }, soulIds: [] as number[],
 });
-const RED = (extra: any = {}) => [unit(568, 60000, extra), unit(202, 30000), unit(203, 30000)];
-const BLUE = (hp = 900000) => [203, 205, 202].map(id => unit(id, hp, { atk: 1000, spd: 50 }));
+const RED = (extra: any = {}) => [unit(568, 60000, extra), unit(200, 30000), unit(203, 30000)];
+const BLUE = (hp = 900000) => [203, 205, 200].map(id => unit(id, hp, { atk: 1000, spd: 50 }));
 async function match(red = RED(), blue = BLUE(), o: { startup?: boolean; seed?: number } = {}) {
   const A = await assembleGuessingMatch({ _meta: { title: "t30b" }, red, blue } as any, { seed: o.seed ?? 1, traceLevel: "FULL" });
   const b: any = A.battle;

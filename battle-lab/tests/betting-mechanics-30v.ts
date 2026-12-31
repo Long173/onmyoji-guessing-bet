@@ -23,8 +23,8 @@ const unit = (shikigamiId: number, hp: number, extra: any = {}) => ({
   stats: { atk: 3000, hp, def: 400, spd: 100, cri: 0, crid: 150, efh: 0, efr: 0, ...extra }, soulIds: [] as number[],
 });
 async function match(seed = 1, foe: any = {}) {
-  const red = [unit(573, 40000), unit(202, 40000), unit(203, 40000)];
-  const blue = [unit(203, 60000, { spd: 50, ...foe }), unit(205, 60000, { spd: 50, ...foe }), unit(202, 60000, { spd: 50, ...foe })];
+  const red = [unit(573, 40000), unit(200, 40000), unit(203, 40000)];
+  const blue = [unit(203, 60000, { spd: 50, ...foe }), unit(205, 60000, { spd: 50, ...foe }), unit(200, 60000, { spd: 50, ...foe })];
   const A = await assembleGuessingMatch({ _meta: { title: "t30v" }, red, blue } as any, { seed, traceLevel: "FULL" });
   const b: any = A.battle;
   b.rules.damageFloat = 0;

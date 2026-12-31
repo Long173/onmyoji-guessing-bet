@@ -124,6 +124,10 @@ export const BETTING_AI_RULES: Readonly<Record<number, string>> = Object.freeze(
   586: "betting-mizugaku586.ts",
   // Pool: Tanuki 208
   208: "betting-tanuki208.ts",
+  // Pool: Nekomata 307
+  307: "betting-nekomata307.ts",
+  // Pool: Glorious Takiyashahime 584
+  584: "betting-glorious-takiyasha584.ts",
 });
 
 const F = (module: string, note: string): KitSkill => ({ level: "FULL", module, note });
@@ -859,6 +863,46 @@ export const BETTING_KIT_SKILLS: Readonly<Record<string, KitSkill>> = Object.fre
   "234_01": F("betting-shouzu234.ts", "125% ATK (L5), KB target rule (a unit below 20% HP first): compiled, kept; 30% base chance of -10 SPD for 2 bearer turns"),
   "234_02": F("betting-shouzu234.ts", "passive (sealed by passive suppression): she takes damage => 50% per ally (reading: summons included) +20% crit damage (L4) for 2 turns; she deals damage => +30% effect RES, +30 SPD and Trickle -1 onibi for 2 turns"),
   "234_03": F("betting-shouzu234.ts", "3 onibi; Life Link on every non-summon ally for 2 turns (L2): damage split evenly between the linked allies (the others take conduction damage; readings: after all modifiers, never split again, indirect damage and isolated targets excluded), 5% less damage taken (L3), a lethal hit is blocked and uses up the link, +20% damage outside the own turn; awakened: a bearer heals 5% of her max HP after its own action (reading: the bearer is healed); once per battle the first ally below 70% HP is linked with her when nobody is linked; KB AI hand-written: cast when no ally is linked, else the basic attack"),
+  // Pool: Nekomata 307
+  "307_01": F("betting-nekomata307.ts", "100% ATK (L5), then one random cat (two while riding, the same one can come twice: user ruling 2026-12-31; after a kill only Kurosuke still helps): Kurosuke 60% to take 1 onibi from the target's team, Yukihime 40% ATK, Chacha -20% action bar (readings: equal chances, drain and push not contested by effect hit / RES)"),
+  "307_02": F("betting-nekomata307.ts", "2 onibi; Riding for 2 turns (reading: the casting turn does not count, the cast uses up the turn): +20 SPD, +40% effect RES (awakened), every call brings two cats; hand-written AI: cast when not riding and 2+ enemies are all above 70% HP"),
+  "307_03": F("betting-nekomata307.ts", "3 onibi; 5 x 50% ATK (L5) on one target, a cat call after every hit; AI: an enemy at 70% HP or less, one enemy left, or riding; lowest HP% first (compiled KB target rule, kept)"),
+  // Pool: Kappa 209
+  "209_01": F("betting-kappa209.ts", "91% ATK (L5), KB target rule (below 20% HP first): compiled, kept"),
+  "209_02": F("betting-kappa209.ts", "passive (sealed by passive suppression): +1 Nourished at the end of each action (readings: counterattacks count, a turn without an action does not), +30% ATK each (L4), max 4, never used up, no countdown, can be dispelled (user ruling 2026-12-31)"),
+  "209_03": F("betting-kappa209.ts", "3 onibi; 112% ATK (L5) on every enemy, compiled; awakened: +20% damage to an enemy below 40% HP (readings: adds to the other damage bonuses, HP checked before the hit); compiled KB AI kept: cast whenever affordable"),
+  // Pool: Kisei 303
+  "303_01": F("betting-kisei303.ts", "120% ATK (L5), throws the stone in hand (303_02), also on counterattacks and assists; compiled KB target rule (below 50% HP first) kept"),
+  "303_02": F("betting-kisei303.ts", "passive (sealed by passive suppression): the stone in hand alternates black / white per throw (black first); every hit has a 100% base chance (effect RES contest) of 1 stone, max 4 in all, the other colour is overwritten first; black +5% damage taken, white -5% damage dealt each (user ruling 2026-12-31; the KB says 3%); reaching 4 of one colour deals 600% ATK (awakened) and uses up all 4 stones (user ruling 2026-12-31); a bearer that spent no onibi in its own turn loses 1 random stone at its end (readings: the 600% is normal damage; stones cannot be dispelled and stay after Kisei is defeated)"),
+  "303_03": F("betting-kisei303.ts", "3 onibi; 9 x 51% ATK (L5): the first hit on the target, the other 8 each on a random enemy (randomHitTarget), a stone per hit; compiled KB AI kept: cast whenever affordable, target below 50% HP first"),
+  // Pool: Satori 249
+  "249_01": F("betting-satori249.ts", "125% ATK (L5), KB target rule (below 20% HP first): compiled, kept"),
+  "249_02": F("betting-satori249.ts", "passive (no upgrades; sealed by passive suppression): attacked by an enemy => 40% base chance of Grudge on the attacker (readings: one roll per attack, one stack, dispellable); Satori's next skill damage on the bearer +15% and the mark is gone (reading: from the short text, no duration is written)"),
+  "249_03": F("betting-satori249.ts", "3 onibi; 160% ATK (L5) on every enemy, compiled; compiled KB AI kept: 2 or more enemies or more than 5 onibi => cast"),
+  // Pool: Glorious Takiyashahime 584
+  "584_01": F("betting-glorious-takiyasha584.ts", "125% ATK (compiled)"),
+  "584_02": F("betting-glorious-takiyasha584.ts", "Rewind (3 at battle start and per cast, 1 used per 25% HP lost: -25% damage taken and +25 SPD each; full HP per 3 used; control / banish immunity at 3), time rift on cast, one per side"),
+  "584_03": F("betting-glorious-takiyasha584.ts", "3 x 82% on the target, 1 Rewind used for 12 / 24 / 186% on all; in a time rift +45% damage and Silent Moment on everybody else"),
+  // Pool: Crimson Yoto 328
+  "328_01": F("betting-crimson-yoto328.ts", "0 onibi; 125% ATK (L5, compiled); target: lowest HP ratio (user ruling 2026-12-31), all full => lineup order"),
+  "328_02": P("betting-crimson-yoto328.ts", "passive: Lock on the lowest-ratio non-summon enemy at own turn end, consumed right before the next own turn for 115% ATK (L4; its souls / passives silent, not shared) with 100% base chance of Isolation (L5; reading: 1 bearer turn); +1% damage and +1 SPD per missing 1% HP of the lowest non-summon enemy, live; a Lock already placed still strikes while the passive is sealed (user ruling 2026-12-31). Not modelled: allies cannot select an isolated unit"),
+  "328_03": F("betting-crimson-yoto328.ts", "3 onibi; 295% ATK; a non-summon enemy defeated by it => +15% damage (max 90%) and a new turn where the skill is free, +30% damage (additive reading), not shared, target's souls / passives silent; no Lock from the kill turn nor the new turn (reading); cast rule kept in betting-ai-rules.ts"),
+  // Pool: Kubinashi 244
+  "244_01": F("betting-kubinashi244.ts", "125% ATK (L5), KB target rule (a unit below 40% HP first): compiled, kept"),
+  "244_02": F("betting-kubinashi244.ts", "passive (sealed by passive suppression): skill damage steals crit for 1 bearer turn, one target at a time (40 flat points: user ruling 2026-12-31; readings: lands after the hit, uncontested but stopped by debuff immunity, no soul damage, a new target frees the old one, each side counts its own turns and a running turn is not counted, Kubinashi keeps the gain when the target falls); the crit goes back when Kubinashi is defeated"),
+  "244_03": F("betting-kubinashi244.ts", "3 onibi; 246% ATK (L5), 40% of the target's DEF ignored (reading: multiplies with other DEF cuts); compiled KB AI kept: cast whenever affordable, no KB target row (first enemy)"),
+  // Pool: Gaki 214
+  "214_01": F("betting-gaki214.ts", "125% (L5) on the target, 20% to steal 1 dispellable buff state of the target, then 30% base chance (x 1 + effect hit) of 1 Bun, max 4, no duration"),
+  "214_02": F("betting-gaki214.ts", "passive (sealed by passive suppression): 30% (L5) to assist an ally's basic attack on an enemy (own turns of allies only, tips_9)"),
+  "214_03": F("betting-gaki214.ts", "3 onibi; 120% (L5), 30% base chance + 30% per Bun to swallow (RES contest, banish / control / debuff immunity), +1 Bun on a failure; swallowed: untargetable, off the bar at a frozen position, no action, souls and passives off, immune to damage / healing / buffs / debuffs, still counts as alive; out at the start of Gaki's next turn (reading), 15% per attack on Gaki, or when Gaki falls, losing its buff states; awakened: full recovery on a kill"),
+  // Pool: Puppeteer 242
+  "242_01": F("betting-puppeteer242.ts", "125% ATK (L5), KB target rule (a unit below 20% HP first): compiled, kept"),
+  "242_02": F("betting-puppeteer242.ts", "passive (sealed by passive suppression): each skill damage has a 20% chance to deal 10% of the target's max HP, at most 120% ATK (readings: one roll per hit, not from soul damage nor from itself; plain damage: DEF, crit and souls apply; the cap is before DEF and crit; no roll on a defeated target)"),
+  "242_03": F("betting-puppeteer242.ts", "3 onibi; 5 hits of 67% ATK (L5) on one target, compiled; compiled KB AI kept (whenever affordable), target hand-written from the duel note: the highest HP ratio (reading: equal ratios => the highest HP)"),
+  // Pool: Mio 202
+  "202_01": F("betting-mio202.ts", "120% (L5, compiled); 30% (L4) of +20 SPD (L5) for 2 turns (L6), rolled once per basic after the hit, refreshed by a new proc"),
+  "202_02": F("betting-mio202.ts", "passive (sealed by passive suppression): 40% lifesteal on Mio's direct hits; L5 +15% damage on them while HP is full; mark ticks and soul damage get neither (user ruling 2026-12-31); additive with the other damage bonuses"),
+  "202_03": F("betting-mio202.ts", "3 onibi; 3 x 106% (L4) on one enemy, each hit 100% base chance of 1 Lv.5 Poison (-10% SPD once, -50 DEF per stack against indirect damage) and then of 1 Fox Strike Mark (20% ATK indirect per stack at the end of the bearer's own turns), 3 turns (L6); no cap written, stacks add up over casts and refresh (reading)"),
 });
 
 /** Module holding the hand-written skill choice of this shikigami, or null (MAX only). */
